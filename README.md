@@ -245,7 +245,7 @@ pre-commit run --all-files
 - [`_common/README.md`](_common/README.md) – configuration guide, env knobs, Terragrunt gotchas
 - [`docs/migration-lightsail.md`](docs/migration-lightsail.md) – moving the live Lightsail help desk to prod
 - [`_modules/`](_modules) – module READMEs
-- Wiki: [support.lodge104.net infrastructure](https://docs.lodge104.net/en/infrastructure/support-lodge104-net)
+- Wiki: [support.lodge104.net infrastructure](https://docs.lodge104.net/infrastructure/support-lodge104-net)
 
 ## License
 
