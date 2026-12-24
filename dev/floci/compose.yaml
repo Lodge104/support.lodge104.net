@@ -1,0 +1,27 @@
+# Floci (https://github.com/floci-io/floci): the local AWS that dev runs on.
+# Use dev/floci/floci.sh rather than docker compose directly.
+services:
+  floci:
+    image: floci/floci:2.7.0
+    container_name: floci
+    ports:
+      - "127.0.0.1:4566:4566"
+      - "127.0.0.1:8080:80" # the dev ALB listener
+    volumes:
+      # Floci starts the EC2 instance and database containers through this.
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./image-catalog.yaml:/etc/floci/image-catalog.yaml:ro
+    environment:
+      FLOCI_DOCKER_NETWORK: floci_default
+      FLOCI_HOSTNAME: floci
+      FLOCI_SERVICES_EC2_IMAGE_CATALOG_OVERLAY_PATH: /etc/floci/image-catalog.yaml
+      # So the one dev database is on MySQL's default port.
+      FLOCI_SERVICES_RDS_PROXY_BASE_PORT: "3306"
+    networks:
+      default:
+        aliases:
+          - localhost.floci.io
+
+networks:
+  default:
+    name: floci_default

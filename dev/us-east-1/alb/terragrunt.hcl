@@ -7,4 +7,6 @@ include "common" {
   path = "${get_repo_root()}/_common/alb.hcl"
 }
 
-inputs = {}
+include "floci" {
+  path = "${get_repo_root()}/dev/floci/alb.hcl"
+}

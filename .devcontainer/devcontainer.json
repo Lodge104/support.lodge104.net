@@ -16,6 +16,7 @@
     "ghcr.io/devcontainers/features/node:2": {},
     "ghcr.io/devcontainers/features/python:1": {},
     "ghcr.io/devcontainers-extra/features/uv:1": {},
+    "ghcr.io/mrsimonemms/devcontainers/floci:1": {},
     "ghcr.io/devcontainers-extra/features/terragrunt:1": {
       "version": "1.2.4"
     }

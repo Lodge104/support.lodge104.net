@@ -1,0 +1,10 @@
+# Adds the locally built osTicket image (dev/floci/Dockerfile) as an AMI.
+# `architecture` is what the t4g instance types require; the container itself
+# runs on the Docker host's architecture.
+images:
+  - imageId: ami-osticket-dev
+    dockerImage: osticket-dev:latest
+    name: osticket-dev
+    description: Local stand-in for the osTicket AMI
+    architecture: arm64
+    creationDate: '2026-01-01T00:00:00.000Z'

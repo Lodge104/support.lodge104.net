@@ -8,7 +8,7 @@ locals {
   app = {
     instance_types   = ["t4g.small", "t4g.medium"]
     min_size         = 1
-    max_size         = 2
+    max_size         = 1 # /mnt/efs is not shared on Floci
     desired_capacity = 1
   }
 
