@@ -24,6 +24,27 @@ export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test
 export AWS_DEFAULT_REGION=us-east-1 AWS_REGION=us-east-1
 export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null
 
+# Floci runs the "AMI" as a container of the host's architecture, so the AMI's
+# declared architecture and the instance type have to match it.
+case "$(docker version --format '{{.Server.Arch}}')" in
+  arm64) ami_arch=arm64 FLOCI_INSTANCE_TYPE=t4g.small ;;
+  *) ami_arch=x86_64 FLOCI_INSTANCE_TYPE=t3.small ;;
+esac
+export FLOCI_INSTANCE_TYPE
+
+# The locally built image, added to Floci's EC2 image catalog.
+write_catalog() {
+  printf '%s\n' \
+    'images:' \
+    '  - imageId: ami-osticket-dev' \
+    '    dockerImage: osticket-dev:latest' \
+    '    name: osticket-dev' \
+    '    description: Local stand-in for the osTicket AMI' \
+    "    architecture: ${ami_arch}" \
+    "    creationDate: '2026-01-01T00:00:00.000Z'" \
+    >dev/floci/.image-catalog.yaml
+}
+
 setting() { sed -nE "s/^ *$1 *= *\"([^\"]*)\".*/\1/p" _common/shared/osticket.hcl; }
 list() { sed -nE "s/^ *$1 *= *\[(.*)\].*/\1/p" _common/shared/osticket.hcl | tr -d '",'; }
 
@@ -39,6 +60,7 @@ build_image() {
 }
 
 start() {
+  write_catalog
   "${compose[@]}" up -d
   for _ in $(seq 1 60); do
     curl -fs "$AWS_ENDPOINT_URL/_floci/health" >/dev/null && break
@@ -70,6 +92,7 @@ case "${1:-}" in
   replace) aws ec2 terminate-instances --instance-ids "$(instance)" >/dev/null ;;
   logs) docker exec "floci-ec2-$(instance)" cat /var/log/osticket-bootstrap.log ;;
   down)
+    write_catalog # compose needs the mounted file to exist
     # Floci's sibling containers and volumes carry the label floci=true.
     mapfile -t ids < <(docker ps -aq --filter label=floci=true)
     ((${#ids[@]})) && docker rm -f "${ids[@]}" >/dev/null

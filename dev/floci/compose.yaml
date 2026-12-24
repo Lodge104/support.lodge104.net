@@ -10,7 +10,7 @@ services:
     volumes:
       # Floci starts the EC2 instance and database containers through this.
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./image-catalog.yaml:/etc/floci/image-catalog.yaml:ro
+      - ./.image-catalog.yaml:/etc/floci/image-catalog.yaml:ro
     environment:
       FLOCI_DOCKER_NETWORK: floci_default
       FLOCI_HOSTNAME: floci

@@ -28,4 +28,6 @@ generate "floci_override" {
 
 inputs = {
   helpdesk_url = "http://localhost:8080/"
+  # Set by floci.sh to match the Docker host's architecture.
+  instance_types = [get_env("FLOCI_INSTANCE_TYPE", "t3.small")]
 }
