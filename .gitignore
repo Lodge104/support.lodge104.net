@@ -1,8 +1,33 @@
 .omni/
 .claude/
-.github/
 .cursor/
 .kiro/
 .agents/
 .env.omni
 .omni/collector.json
+
+# ── Terraform / Terragrunt ───────────────────────────────────────────────────
+**/.terraform/
+**/.terragrunt-cache/
+**/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# ── Secrets / local config ───────────────────────────────────────────────────
+.env
+*.pem
+*.key
+
+# ── Build output ─────────────────────────────────────────────────────────────
+_modules/ami-rollout/.build/
+**/__pycache__/
+.DS_Store

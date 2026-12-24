@@ -1,0 +1,13 @@
+name: Copilot PR review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+jobs:
+  copilot:
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    uses: Lodge104/lodge104.net/.github/workflows/copilot-review.yml@v1

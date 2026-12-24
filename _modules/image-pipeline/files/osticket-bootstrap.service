@@ -1,0 +1,20 @@
+[Unit]
+Description=osTicket instance bootstrap (EFS mount, ost-config.php, DB user)
+Wants=network-online.target
+# instance.json is written by cloud-init write_files (cloud-init.service).
+After=network-online.target cloud-init.service
+Before=httpd.service php-fpm.service
+# Not configured (e.g. the Image Builder test instance): skip, don't fail.
+ConditionPathExists=/etc/osticket/instance.json
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/osticket-bootstrap
+TimeoutStartSec=1200
+StandardOutput=append:/var/log/osticket-bootstrap.log
+StandardError=append:/var/log/osticket-bootstrap.log
+
+[Install]
+WantedBy=multi-user.target
+RequiredBy=httpd.service

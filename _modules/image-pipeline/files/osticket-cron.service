@@ -1,0 +1,16 @@
+[Unit]
+Description=osTicket cron (api/cron.php) on one instance at a time
+After=osticket-bootstrap.service
+Requires=osticket-bootstrap.service
+
+[Service]
+Type=oneshot
+User=apache
+Group=apache
+# flock on the shared EFS volume: whichever instance gets the lock runs the
+# job; the others skip this tick (-n). osTicket's own cron tasks (mail
+# fetch, auto-close, purge) must not run concurrently.
+ExecStart=/usr/bin/flock -n /mnt/efs/locks/osticket-cron.lock /usr/bin/php __WEB_ROOT__/api/cron.php
+SuccessExitStatus=1
+TimeoutStartSec=300
+Nice=5

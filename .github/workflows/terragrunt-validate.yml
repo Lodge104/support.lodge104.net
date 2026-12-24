@@ -1,0 +1,111 @@
+# Static checks for the Terragrunt layout: formatting, thin-shim shape, an
+# offline render of every stack, `terraform validate` of the local modules
+# and syntax checks of the scripts baked into the AMI. No AWS credentials
+# needed -- nothing here calls AWS.
+name: terragrunt-validate
+
+on:
+  pull_request:
+    paths:
+      - "**/*.hcl"
+      - "_common/**"
+      - "_modules/**"
+      - "scripts/**"
+      - ".github/workflows/terragrunt-validate.yml"
+  push:
+    branches: [main]
+    paths:
+      - "**/*.hcl"
+      - "_common/**"
+      - "_modules/**"
+      - "scripts/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: true
+
+env:
+  # Keep in sync with the dev container (terragrunt --version).
+  TERRAGRUNT_VERSION: "1.2.4"
+
+jobs:
+  validate:
+    name: hcl fmt + shim lint + render
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Terragrunt
+        run: |
+          curl -fsSL -o terragrunt \
+            "https://github.com/gruntwork-io/terragrunt/releases/download/v${TERRAGRUNT_VERSION}/terragrunt_linux_amd64"
+          chmod +x terragrunt
+          sudo mv terragrunt /usr/local/bin/terragrunt
+          terragrunt --version
+
+      - name: terragrunt hcl fmt --check
+        run: terragrunt hcl fmt --check
+
+      - name: Thin-shim lint
+        run: scripts/lint-shims.sh
+
+      # Renders every stack offline (dependency outputs not fetched). Catches
+      # HCL/template errors in _common fragments without AWS access.
+      - name: Render stacks (offline)
+        run: scripts/render-snapshot.sh "${RUNNER_TEMP}/render"
+
+      - name: Script syntax
+        run: |
+          for s in scripts/*.sh _modules/image-pipeline/files/*.sh; do bash -n "$s"; done
+          python3 -m py_compile _modules/ami-rollout/src/rollout.py
+
+  modules:
+    name: terraform validate (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module:
+          - ami-rollout
+          - cloudfront-waf
+          - image-pipeline
+          - monitoring
+          - osticket-asg
+          - osticket-attachments
+          - response-headers-policy
+          - ses-smtp-user
+    defaults:
+      run:
+        working-directory: _modules/${{ matrix.module }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+
+  php:
+    name: php -l (AMI files)
+    runs-on: ubuntu-latest
+    container: public.ecr.aws/amazonlinux/amazonlinux:2023
+    steps:
+      - name: Install PHP
+        run: dnf -y install php8.4-cli tar gzip
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: for f in _modules/image-pipeline/files/*.php; do php -l "$f"; done
