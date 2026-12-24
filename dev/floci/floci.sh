@@ -90,7 +90,7 @@ case "${1:-}" in
   image) build_image ;;
   apply) apply ;;
   replace) aws ec2 terminate-instances --instance-ids "$(instance)" >/dev/null ;;
-  logs) docker exec "floci-ec2-$(instance)" cat /var/log/osticket-bootstrap.log ;;
+  logs) docker exec "floci-aws-ec2-$(instance)" cat /var/log/osticket-bootstrap.log ;;
   down)
     write_catalog # compose needs the mounted file to exist
     # Floci's sibling containers and volumes carry the label floci=true.

@@ -44,6 +44,11 @@ global: route53-env-delegation (◄ route53-*), route53-prod-cutover (◄ prod c
         ami-pipeline, ami-rollout
 ```
 
+`dev` runs on the Floci emulator. Its differences live entirely under `dev/`
+(`dev/root.hcl` and a second `include "floci"` in a few shims, see
+[`dev/floci/README.md`](../dev/floci/README.md)); don't add emulator
+conditionals here.
+
 ## How to change X
 
 | I want to… | Edit |

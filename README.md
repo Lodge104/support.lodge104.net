@@ -58,7 +58,7 @@ flowchart LR
 |---|---|---|
 | `prod` | `support.lodge104.net` (+ `www.`) and `prod.support.lodge104.net` | 2–4 × t4g.medium, Aurora writer + reader (0.5–8 ACU), deletion protection, 30-day backups, EFS backups. **Migrating from Lightsail:** see [docs/migration-lightsail.md](docs/migration-lightsail.md) |
 | `test` | `test.support.lodge104.net` | 2–4 × t4g.small (exercises the same rollout as prod), Aurora 0–4 ACU, auto-pause |
-| `dev` | `dev.support.lodge104.net` | 1–2 × t4g.small, Aurora 0–2 ACU, auto-pause |
+| `dev` | <http://localhost:8080> | **Local only**, on the Floci emulator: [dev/floci/README.md](dev/floci/README.md) |
 
 All envs run in `us-east-1` (VPCs 10.30/10.31/10.32.0.0/16). DNS:
 `<env>.support.lodge104.net` is delegated from `lodge104.net`
@@ -165,7 +165,7 @@ cd global/ami-pipeline && terragrunt apply      # 1. AMI pipeline
 aws imagebuilder start-image-pipeline-execution \
   --image-pipeline-arn "$(terragrunt output -raw pipeline_arn)"   # 2. first AMI (~30 min)
 cd ../ami-rollout && terragrunt apply           # 3. rollout (needs no ASG yet)
-cd ../../dev && terragrunt run --all apply      # 4. zones + env stacks
+cd ../../test && terragrunt run --all apply     # 4. zones + env stacks
 cd ../global/route53-env-delegation && terragrunt apply   # 5. NS + DS in lodge104.net
 ```
 
@@ -175,7 +175,7 @@ delegation exists, so on a brand-new env apply the zone and the delegation
 first:
 
 ```bash
-cd global/route53-dev && terragrunt apply
+cd global/route53-test && terragrunt apply
 cd ../route53-env-delegation && terragrunt apply
 ```
 
@@ -191,7 +191,7 @@ terragrunt apply
 State lives in `s3://net-lodge104-support-terraform-state/<stack path>/terraform.tfstate`
 with S3-native locking. For read-only checks use `terragrunt plan -lock=false`.
 
-> **Promote changes `dev → test → prod`.** A change in `_common/` affects
+> **Promote changes `dev → test → prod`** (dev is local: `dev/floci/floci.sh up`). A change in `_common/` affects
 > every environment at once; plan it in each env before applying to prod.
 
 ### Connect to an instance
@@ -218,7 +218,7 @@ sudo journalctl -u osticket-bootstrap      # boot log (also in CloudWatch)
 | Roll back an env to the previous AMI | `aws autoscaling rollback-instance-refresh` during a refresh; afterwards invoke the rollout Lambda with `{"rollout":"<env>","image_id":"ami-<previous>"}` (the AMI lifecycle keeps 6 images) |
 | Roll out a launch template change from `app` | Apply `app`, then invoke the rollout Lambda with `{"rollout":"<env>"}` |
 | Promote to prod by hand | Invoke the rollout Lambda with `{"rollout":"prod","image_id":"<AMI test runs>"}` |
-| Get the dev/test admin password | `aws secretsmanager get-secret-value --secret-id net-lodge104-support-<env>-osticket` |
+| Get the test admin password (dev: see [dev/floci](dev/floci/README.md)) | `aws secretsmanager get-secret-value --secret-id net-lodge104-support-<env>-osticket` |
 | Add a new stack | `scripts/new-stack.sh <stack> <module-source> [dev test prod \| global]` |
 | Prove a refactor is a no-op | `scripts/render-snapshot.sh /tmp/before` → change → `scripts/render-snapshot.sh /tmp/after` → `diff -r` |
 
