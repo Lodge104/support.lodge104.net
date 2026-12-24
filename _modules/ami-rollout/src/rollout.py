@@ -109,14 +109,14 @@ def desired_configuration(group, version):
     }
 
 
-def rollout(stage, image_id, source):
+def rollout(stage, image_id, source, force=False):
     group = find_group(stage)
     if group is None:
         return
     name = group["AutoScalingGroupName"]
 
-    base_version, running = current_image(group)
-    if running == image_id:
+    _, running = current_image(group)
+    if running == image_id and not force:
         log.info("%s already runs %s", name, image_id)
         return
     if refresh_in_progress(name):
@@ -127,10 +127,13 @@ def rollout(stage, image_id, source):
         )
         return
 
+    # Build on $Latest, not the running version: it carries template changes
+    # Terraform made since the last rollout (failed rollouts are re-pinned, so
+    # $Latest never holds a rejected image).
     lt_id = lt_spec(group)["LaunchTemplateId"]
     version = ec2.create_launch_template_version(
         LaunchTemplateId=lt_id,
-        SourceVersion=str(base_version),
+        SourceVersion="$Latest",
         VersionDescription=f"AMI rollout {image_id} ({source})"[:255],
         LaunchTemplateData={"ImageId": image_id},
     )["LaunchTemplateVersion"]["VersionNumber"]
@@ -173,8 +176,17 @@ def on_image_available(event):
     amis = [a["image"] for a in image["outputResources"]["amis"] if a["region"] == region]
     if not amis:
         raise RuntimeError(f"{arn}: no AMI in {region}")
+    # One failing stage (e.g. a dev alarm in ALARM rejects the refresh) must
+    # not keep the others from getting the image.
+    failed = []
     for stage in INITIAL_STAGES:
-        rollout(stage, amis[0], f"Image Builder {image['version']}")
+        try:
+            rollout(stage, amis[0], f"Image Builder {image['version']}")
+        except Exception:
+            log.exception("stage %s failed", stage)
+            failed.append(stage)
+    if failed:
+        raise RuntimeError(f"rollout failed for {failed}")
 
 
 def on_refresh_succeeded(event):
@@ -220,8 +232,27 @@ def on_refresh_reverted(event):
     )
 
 
+def on_manual(event):
+    """{"rollout": "<stage>"[, "image_id": "ami-..."]}: refresh a stage with
+    the given image (default: the image $Latest carries), e.g. to roll out a
+    Terraform launch template change or to roll back."""
+    stage = event["rollout"]
+    group = find_group(stage)
+    if group is None:
+        raise RuntimeError(f"no ASG for stage {stage}")
+    lt_id = lt_spec(group)["LaunchTemplateId"]
+    latest = ec2.describe_launch_template_versions(LaunchTemplateId=lt_id, Versions=["$Latest"])[
+        "LaunchTemplateVersions"
+    ][0]
+    image_id = event.get("image_id") or latest["LaunchTemplateData"]["ImageId"]
+    rollout(stage, image_id, "manual", force=True)
+
+
 def handler(event, _context):
     log.info("event: %s", json.dumps(event))
+    if "rollout" in event:
+        on_manual(event)
+        return
     detail_type = event.get("detail-type")
     if detail_type == "EC2 Image Builder Image State Change":
         if event["detail"]["state"]["status"] == "AVAILABLE":

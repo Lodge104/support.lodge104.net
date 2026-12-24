@@ -142,8 +142,10 @@ data "aws_iam_policy_document" "app" {
   }
 
   statement {
-    sid       = "Efs"
-    actions   = ["elasticfilesystem:ClientMount", "elasticfilesystem:ClientWrite"]
+    sid = "Efs"
+    # ClientRootAccess: with IAM-authorized mounts EFS squashes root to
+    # nobody otherwise, and the bootstrap (root) creates and owns directories.
+    actions   = ["elasticfilesystem:ClientMount", "elasticfilesystem:ClientWrite", "elasticfilesystem:ClientRootAccess"]
     resources = [var.efs_arn]
   }
 }
@@ -224,9 +226,10 @@ resource "aws_cloudwatch_log_group" "app" {
 # The AMI only changes through the gated rollout (_modules/ami-rollout),
 # which creates a launch template version with the new image and starts an
 # instance refresh. Terraform takes the initial AMI from the SSM parameter
-# and then ignores image_id, so an apply never jumps an env past the
-# rollout's dev -> test -> prod gate; other template changes create a new
-# version carrying the current image and refresh through instance_refresh.
+# and then ignores image_id and the ASG's template version, so an apply never
+# jumps an env past the rollout's dev -> test -> prod gate. Other template
+# changes create a new $Latest version (carrying the current image) that the
+# next rollout builds on.
 # -----------------------------------------------------------------------------
 data "aws_ssm_parameter" "ami" {
   name = var.ami_ssm_parameter
@@ -364,6 +367,19 @@ resource "aws_autoscaling_group" "app" {
       value               = tag.value
       propagate_at_launch = tag.key == "Name"
     }
+  }
+
+  # The rollout Lambda owns the launch template version the group uses
+  # (it sets it through gated instance refreshes). Tracking latest_version
+  # here would let any apply during a refresh cancel it and start one
+  # without the gate. Template changes made by Terraform ride along with the next
+  # rollout (which builds on $Latest) or a manual one (see README).
+  lifecycle {
+    ignore_changes = [
+      mixed_instances_policy[0].launch_template[0].launch_template_specification[0].version,
+      # Target tracking owns the live count; min_size/max_size bound it.
+      desired_capacity,
+    ]
   }
 
   depends_on = [

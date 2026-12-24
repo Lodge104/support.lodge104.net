@@ -87,7 +87,13 @@ Mon 01:00 CT  Image Builder (global/ami-pipeline)
 - **Refresh mechanics:** each refresh creates a launch template version with the explicit AMI ID. It launches new instances before terminating old ones (min 100 % / max 200 % healthy), waits for `/healthz.php`, bakes, and **rolls back automatically** if the 5xx or unhealthy-host alarm fires.
 - **Gate:** prod only gets an image after test has run it successfully. After a failure, the launch template is re-pinned to the image the group still runs.
 - **Schema upgrades:** a new osTicket patch release may carry database patches. The first new instance applies them (`manage.php upgrade`, under an EFS lock) before it turns healthy.
-- **Terraform never moves the AMI:** `image_id` is ignored after creation. New images only arrive through the rollout.
+- **Terraform never moves the AMI:** `image_id` and the ASG's launch template version are ignored after creation. New images, and launch template changes made in `app` (user data, instance profile, ...), only reach instances through a rollout. The next weekly rollout picks them up, or you can trigger one by hand:
+
+  ```bash
+  aws lambda invoke --function-name net-lodge104-support-global-ami-rollout \
+    --cli-binary-format raw-in-base64-out --payload '{"rollout":"dev"}' /dev/stdout
+  # optional: "image_id": "ami-..." to roll a stage to a specific (e.g. previous) AMI
+  ```
 
 Version streams and the plugin commit are set in
 [`_common/shared/osticket.hcl`](_common/shared/osticket.hcl); moving to a new
@@ -209,8 +215,9 @@ sudo journalctl -u osticket-bootstrap      # boot log (also in CloudWatch)
 | Bump a module version | `terraform { source }` in `_common/<stack>.hcl` |
 | Change what is baked into the AMI | Edit `_modules/image-pipeline/files/*` or `_common/shared/osticket.hcl`, apply `global/ami-pipeline`, then start a pipeline run (or wait for Monday) |
 | Build an AMI now | `aws imagebuilder start-image-pipeline-execution --image-pipeline-arn <arn>` |
-| Roll back an env to the previous AMI | `aws autoscaling rollback-instance-refresh` during a refresh, or create a launch template version with the previous AMI and `start-instance-refresh` (the AMI lifecycle keeps 6 images) |
-| Promote to prod by hand | Re-run the Lambda with a test `EC2 Auto Scaling Instance Refresh Succeeded` event for the test ASG |
+| Roll back an env to the previous AMI | `aws autoscaling rollback-instance-refresh` during a refresh; afterwards invoke the rollout Lambda with `{"rollout":"<env>","image_id":"ami-<previous>"}` (the AMI lifecycle keeps 6 images) |
+| Roll out a launch template change from `app` | Apply `app`, then invoke the rollout Lambda with `{"rollout":"<env>"}` |
+| Promote to prod by hand | Invoke the rollout Lambda with `{"rollout":"prod","image_id":"<AMI test runs>"}` |
 | Get the dev/test admin password | `aws secretsmanager get-secret-value --secret-id net-lodge104-support-<env>-osticket` |
 | Add a new stack | `scripts/new-stack.sh <stack> <module-source> [dev test prod \| global]` |
 | Prove a refactor is a no-op | `scripts/render-snapshot.sh /tmp/before` → change → `scripts/render-snapshot.sh /tmp/after` → `diff -r` |

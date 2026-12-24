@@ -73,6 +73,7 @@
     "Referer",
     "releasever",
     "remoteip",
+    "rollouts",
     "rsynced",
     "runuser",
     "SAMEORIGIN",

@@ -12,7 +12,9 @@ osTicket web tier for one environment:
 - **Security groups:** app SG (HTTP from the ALB only), plus ingress rules on the EFS (2049) and Aurora (3306) SGs.
 - **Log groups:** `/<name>/osticket/{httpd-access,httpd-error,php-fpm,bootstrap}`.
 
-**AMI ownership:** the initial AMI comes from the SSM parameter; after that `image_id` is ignored. New AMIs arrive only through the gated rollout (`_modules/ami-rollout`), which creates launch template versions. So a `terragrunt apply` never skips the dev → test → prod gate. The ASG tracks the launch template `latest_version`, so other template changes also roll out through `instance_refresh`.
+**AMI ownership:** the initial AMI comes from the SSM parameter; after that both `image_id` and the ASG's launch template version are ignored. New AMIs arrive only through the gated rollout (`_modules/ami-rollout`), which creates launch template versions from `$Latest` and assigns them through instance refreshes. So a `terragrunt apply` never skips the dev → test → prod gate, and never cancels a running refresh. Other template changes go into `$Latest` and reach instances with the next rollout.
+
+**EFS:** IAM-authorized mounts (`tls,iam`) squash root unless the role has `elasticfilesystem:ClientRootAccess`. The bootstrap runs as root and creates the shared directories, so the role includes it.
 
 The ASG carries `osticket:project`, `osticket:rollout-stage` and `osticket:rollout-alarms` tags, which the rollout Lambda uses to find it.
 

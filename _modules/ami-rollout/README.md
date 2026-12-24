@@ -17,7 +17,11 @@ Each refresh uses MinHealthy 100 / MaxHealthy 200 (launch before terminate), `Sk
 
 **Notifications** (SNS, CMK-encrypted): rollout started, skipped (a refresh already in progress), and failure/rollback events.
 
-**Manual promotion or retry:** re-send the event, or create the launch template version and start the refresh by hand. See the root README "Operations" section.
+**Manual rollout:** invoke the function with `{"rollout": "<stage>"}` to refresh a stage with the image in `$Latest`, which rolls out Terraform launch-template changes. Add `"image_id": "ami-..."` to roll to a specific AMI (manual promotion or rollback).
+
+**Stage isolation:** a failing stage (for example, when dev's gate alarm is in ALARM, StartInstanceRefresh rejects the call) is reported and doesn't stop the other initial stages. The invocation then fails, so it shows up in Lambda metrics.
+
+New versions are built from `$Latest`, so they carry any template changes Terraform made since the last rollout. After a failed or rolled-back refresh, `$Latest` is re-pinned to the running image, so it never holds a rejected AMI.
 
 <!-- BEGINNING OF PRE-COMMIT-TERRAFORM DOCS HOOK -->
 ## Requirements

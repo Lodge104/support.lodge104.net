@@ -133,7 +133,16 @@ prefix, e.g. `s3://lodge104-osticket-attachments/_migration/osticket.sql.gz`.
      aws secretsmanager put-secret-value --secret-id $SID --secret-string file:///dev/stdin
    ```
 
-3. Scale to one instance (`aws autoscaling set-desired-capacity --auto-scaling-group-name net-lodge104-support-prod-osticket --desired-capacity 1`). `osticket-bootstrap` mounts EFS and creates the `osticket` DB user. Then it logs `no osTicket tables and allow_install=false`.
+3. Keep the ASG from replacing the instance while you work on it, then scale to one instance:
+
+   ```bash
+   ASG=net-lodge104-support-prod-osticket
+   aws autoscaling suspend-processes --auto-scaling-group-name $ASG \
+     --scaling-processes ReplaceUnhealthy HealthCheck AZRebalance
+   aws autoscaling set-desired-capacity --auto-scaling-group-name $ASG --desired-capacity 1
+   ```
+
+    `osticket-bootstrap` mounts EFS and creates the `osticket` DB user. Then it logs `no osTicket tables and allow_install=false`.
 4. Load the dump on that instance:
 
    ```bash
@@ -152,7 +161,7 @@ prefix, e.g. `s3://lodge104-osticket-attachments/_migration/osticket.sql.gz`.
    systemctl restart php-fpm
    ```
 
-5. Remove the shim override and apply `app` again (normal size: 2 instances).
+5. Resume the processes (`aws autoscaling resume-processes --auto-scaling-group-name $ASG`), remove the shim override and apply `app` again. `min_size` goes back to 2 and the ASG adds the second instance.
 
 ## 5. Verify on prod.support.lodge104.net
 
