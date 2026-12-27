@@ -29,6 +29,8 @@ inputs = {
   domain_name               = local.ctx.env_domain
   subject_alternative_names = ["*.${local.ctx.env_domain}"]
 
+  key_algorithm = "EC_secp384r1" # ECDSA P-384
+
   validation_method                  = "DNS"
   wait_for_validation                = true
   validation_allow_overwrite_records = true

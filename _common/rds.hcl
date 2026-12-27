@@ -83,8 +83,11 @@ inputs = merge(
     auto_minor_version_upgrade = true
     apply_immediately          = !local.ctx.is_prod
 
-    cluster_instance_class             = "db.serverless"
-    instances                          = local.env.rds_instances
+    cluster_instance_class = "db.serverless"
+    # ECDSA P-384 server certificate. Set per instance: the module's
+    # cluster_ca_cert_identifier also sets the cluster attribute, which is for
+    # Multi-AZ DB clusters, not Aurora.
+    instances                          = { for k, v in local.env.rds_instances : k => merge(v, { ca_cert_identifier = "rds-ca-ecc384-g1" }) }
     serverlessv2_scaling_configuration = local.env.rds_scaling
 
     create_db_subnet_group = true
