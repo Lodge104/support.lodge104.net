@@ -507,6 +507,12 @@ resource "aws_imagebuilder_lifecycle_policy" "this" {
 # -----------------------------------------------------------------------------
 # EventBridge and the Image Builder service-linked role cannot publish to a
 # topic encrypted with the AWS-managed SNS key, hence a dedicated CMK.
+# KMS rejects key policies naming a principal that does not exist yet, so the
+# service-linked role must be created before the key.
+resource "aws_iam_service_linked_role" "imagebuilder" {
+  aws_service_name = "imagebuilder.amazonaws.com"
+}
+
 data "aws_iam_policy_document" "builds_key" {
   statement {
     sid       = "Account"
@@ -532,7 +538,7 @@ data "aws_iam_policy_document" "builds_key" {
     resources = ["*"]
     principals {
       type        = "AWS"
-      identifiers = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/aws-service-role/imagebuilder.amazonaws.com/AWSServiceRoleForImageBuilder"]
+      identifiers = [aws_iam_service_linked_role.imagebuilder.arn]
     }
   }
 }

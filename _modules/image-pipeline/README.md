@@ -13,6 +13,7 @@ Weekly EC2 Image Builder pipeline for the osTicket AMI (AL2023 arm64).
 - **Distribution:** the AMI plus the SSM parameter `/imagebuilder/...` (`aws:ec2:image`). Nothing touches launch templates: rollout is `_modules/ami-rollout`.
 - **Lifecycle:** keeps the newest `keep_images` AMIs (rollback targets) and never deletes an AMI launched in the last 30 days.
 - **Notifications:** an SNS topic (CMK-encrypted) gets build status, and EventBridge sends FAILED builds to it.
+- **Service-linked role:** the module creates `AWSServiceRoleForImageBuilder`. If the account already has it, import it before applying: `terragrunt import aws_iam_service_linked_role.imagebuilder arn:aws:iam::<account-id>:role/aws-service-role/imagebuilder.amazonaws.com/AWSServiceRoleForImageBuilder`.
 
 Build logs are in CloudWatch: `/aws/imagebuilder/<pipeline-name>`.
 
@@ -45,6 +46,7 @@ No modules.
 | [aws_iam_role_policy.build_artifacts](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_iam_role_policy_attachment.build](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy_attachment) | resource |
 | [aws_iam_role_policy_attachment.lifecycle](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy_attachment) | resource |
+| [aws_iam_service_linked_role.imagebuilder](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_service_linked_role) | resource |
 | [aws_imagebuilder_component.osticket](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/imagebuilder_component) | resource |
 | [aws_imagebuilder_distribution_configuration.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/imagebuilder_distribution_configuration) | resource |
 | [aws_imagebuilder_image_pipeline.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/imagebuilder_image_pipeline) | resource |
