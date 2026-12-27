@@ -18,6 +18,11 @@ git -C "$src" remote add origin https://github.com/osTicket/osTicket-plugins.git
 git -C "$src" fetch -q --depth 1 origin "$PLUGINS_REF"
 git -C "$src" checkout -q FETCH_HEAD
 
+# Image Builder runs steps as root without HOME, which Composer requires.
+composer_home="$(mktemp -d)"
+trap 'rm -rf "$composer_home"' EXIT
+export COMPOSER_HOME="$composer_home" COMPOSER_ALLOW_SUPERUSER=1
+
 cd "$src"
 # Resolves composer dependencies (AWS SDK for storage-s3, OAuth2 client, ...)
 # into lib/ and maps them into each plugin folder.

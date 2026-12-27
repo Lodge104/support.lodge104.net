@@ -385,6 +385,13 @@ resource "aws_imagebuilder_infrastructure_configuration" "this" {
     http_tokens                 = "required"
     http_put_response_hop_limit = 2
   }
+
+  lifecycle {
+    precondition {
+      condition     = data.aws_vpc.default.enable_dns_support
+      error_message = "DNS support is disabled on the default VPC, so build instances cannot reach SSM or package repositories."
+    }
+  }
 }
 
 # -----------------------------------------------------------------------------
