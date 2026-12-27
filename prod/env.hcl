@@ -1,17 +1,6 @@
 locals {
   env = "prod"
 
-  # The ACM certificate covers support.lodge104.net and www.support. from
-  # the start (validated in the parent zone).
-  app_domain_certificate = true
-
-  # CloudFront aliases for support.lodge104.net / www.support. Stays false
-  # until the Lightsail cutover: the Lightsail distribution still holds
-  # those CNAMEs and CloudFront rejects duplicates (CNAMEAlreadyExists).
-  # Flip to true during the cutover, then apply global/route53-prod-cutover
-  # (docs/migration-lightsail.md).
-  serves_app_domain = false
-
   # Environment-specific network and workload sizing.
   vpc_cidr = "10.32.0.0/16"
 

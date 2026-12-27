@@ -1,12 +1,20 @@
 # -----------------------------------------------------------------------------
-# route53 – records in the env zone <env>.support.lodge104.net:
-#   <env>.support.lodge104.net         A/AAAA -> CloudFront
-#   origin.<env>.support.lodge104.net  A      -> ALB (CloudFront's origin)
+# route53 – records in the env zone (<env_domain>: support.lodge104.net in
+# prod, <env>.support.lodge104.net elsewhere):
+#   <env_domain>         A/AAAA -> CloudFront
+#   www.<env_domain>     A/AAAA -> CloudFront (prod only)
+#   origin.<env_domain>  A      -> ALB (CloudFront's origin)
 # -----------------------------------------------------------------------------
 
 locals {
   ctx    = read_terragrunt_config("${get_repo_root()}/_common/_env.hcl").locals
   shared = read_terragrunt_config("${get_repo_root()}/_common/shared/route53.hcl").locals
+
+  cloudfront_hosts = merge(
+    { cloudfront = local.ctx.env_domain },
+    local.ctx.env == "prod" ? { www = "www.${local.ctx.env_domain}" } : {},
+  )
+  record_types = { ipv4 = "A", ipv6 = "AAAA" }
 }
 
 terraform {
@@ -43,32 +51,27 @@ inputs = merge(
   local.shared,
   {
     name = local.ctx.env_domain
-    records = {
-      cloudfront_ipv4 = {
-        full_name = local.ctx.env_domain
-        type      = "A"
-        alias = {
-          name    = dependency.cloudfront.outputs.cloudfront_distribution_domain_name
-          zone_id = dependency.cloudfront.outputs.cloudfront_distribution_hosted_zone_id
+    records = merge(concat([
+      for key, host in local.cloudfront_hosts : {
+        for suffix, type in local.record_types : "${key}_${suffix}" => {
+          full_name = host
+          type      = type
+          alias = {
+            name    = dependency.cloudfront.outputs.cloudfront_distribution_domain_name
+            zone_id = dependency.cloudfront.outputs.cloudfront_distribution_hosted_zone_id
+          }
         }
       }
-      cloudfront_ipv6 = {
-        full_name = local.ctx.env_domain
-        type      = "AAAA"
-        alias = {
-          name    = dependency.cloudfront.outputs.cloudfront_distribution_domain_name
-          zone_id = dependency.cloudfront.outputs.cloudfront_distribution_hosted_zone_id
+      ], [{
+        origin_alb = {
+          name = "origin"
+          type = "A"
+          alias = {
+            name                   = dependency.alb.outputs.dns_name
+            zone_id                = dependency.alb.outputs.zone_id
+            evaluate_target_health = true
+          }
         }
-      }
-      origin_alb = {
-        name = "origin"
-        type = "A"
-        alias = {
-          name                   = dependency.alb.outputs.dns_name
-          zone_id                = dependency.alb.outputs.zone_id
-          evaluate_target_health = true
-        }
-      }
-    }
+    }])...)
   }
 )

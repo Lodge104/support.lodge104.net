@@ -22,7 +22,7 @@ inputs = {}                                      # real one-off overrides only
 | Path | What it is |
 |---|---|
 | `../root.hcl` | Remote state (S3 key = stack path) and the generated `aws` provider. |
-| `../project.hcl` | Project constants: `project_name`, `domain`, `app_label`, `parent_zone_id`. |
+| `../project.hcl` | Project constants: `project_name`, `domain`, `app_label`. |
 | `../<env>/env.hcl` | **Env-level knobs** (sizing, flags). Only values that differ from the `_common` defaults. |
 | `../<env>/<region>/region.hcl` | `aws_region`, `cloudfront_origin_facing_prefix_list_id`. |
 | `_env.hcl` | Helper that resolves the current stack's env/region/project context (see below). |
@@ -40,8 +40,8 @@ alb, rds, efs ─► monitoring                ▼
 vpc, alb, efs, rds, monitoring,       route53 (env apex → CloudFront, origin. → ALB)
   global/ami-pipeline ─► app
 ses, attachments: standalone (credentials pasted into osTicket admin)
-global: route53-env-delegation (◄ route53-*), route53-prod-cutover (◄ prod cloudfront),
-        ami-pipeline, ami-rollout
+global: route53-delegation (◄ route53-prod), route53-env-delegation (◄ route53-{dev,test},
+        route53-prod), ami-pipeline, ami-rollout
 ```
 
 `dev` runs on the Floci emulator. Its differences live entirely under `dev/`
@@ -82,8 +82,6 @@ Optional (default in brackets):
 | Knob | Used by | Default |
 |---|---|---|
 | `is_prod` | everything via `_env.hcl` | `env == "prod"` |
-| `serves_app_domain` | cloudfront – aliases `support.<domain>`, `www.support.<domain>` | `false` (prod flips it at cutover) |
-| `app_domain_certificate` | acm – SANs for those names, validated in the parent zone | `serves_app_domain` |
 | `rds_deletion_protection` | rds | `is_prod` |
 | `rds_final_snapshot` | rds | `is_prod` |
 | `rds_backup_retention_period` | rds | `30` in prod, `7` otherwise |
@@ -124,9 +122,8 @@ locals {
 | `project` / `domain` | `net-lodge104-support` / `lodge104.net` |
 | `name` | `net-lodge104-support-dev` – canonical resource-name prefix |
 | `app_label` / `app_domain` | `support` / `support.lodge104.net` |
-| `env_domain` | `dev.support.lodge104.net` (`null` in `global/`) |
-| `is_prod`, `serves_app_domain`, `app_domain_certificate` | flags, see knobs above |
-| `parent_zone_id` | from `project.hcl` |
+| `env_domain` | `dev.support.lodge104.net`; `support.lodge104.net` in prod (`null` in `global/`) |
+| `is_prod` | flag, see knobs above |
 | `env_vars`, `region_vars`, `project_vars` | raw `locals` of `env.hcl` / `region.hcl` / `project.hcl` |
 | `stack_name`, `stack_path`, `is_global` | e.g. `vpc`, `dev/us-east-1/vpc`, `false` |
 | `mock_outputs_allowed_terraform_commands` | `["init", "validate", "plan", "destroy"]` |

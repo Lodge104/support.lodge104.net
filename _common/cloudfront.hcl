@@ -1,7 +1,6 @@
 # -----------------------------------------------------------------------------
-# cloudfront – the public entry point: <env>.support.lodge104.net (prod also
-# support.lodge104.net + www.support.lodge104.net) -> ALB origin
-# origin.<env>.support.lodge104.net over HTTPS.
+# cloudfront – the public entry point: <env_domain> (prod: support.lodge104.net
+# + www.support.lodge104.net) -> ALB origin origin.<env_domain> over HTTPS.
 #
 # osTicket is almost entirely dynamic and per-user, so the default behavior
 # does not cache and forwards everything (managed CachingDisabled +
@@ -19,7 +18,7 @@ locals {
 
   aliases = concat(
     [local.ctx.env_domain],
-    local.ctx.serves_app_domain ? [local.ctx.app_domain, "www.${local.ctx.app_domain}"] : [],
+    local.ctx.env == "prod" ? ["www.${local.ctx.env_domain}"] : [],
   )
 
   # AWS managed policies (IDs are global and stable).

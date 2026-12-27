@@ -1,6 +1,6 @@
 # -----------------------------------------------------------------------------
 # alb – internet-facing ALB in front of the osTicket ASG (CloudFront origin,
-# origin.<env>.support.lodge104.net). Ingress is restricted to CloudFront's
+# origin.<env_domain>). Ingress is restricted to CloudFront's
 # origin-facing prefix list; HTTP is redirected to HTTPS; targets are reached
 # over HTTP inside the VPC (TLS terminates at the ALB).
 #

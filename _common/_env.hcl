@@ -79,22 +79,10 @@ locals {
   # Public production hostname, e.g. "support.lodge104.net".
   app_domain = "${local.app_label}.${local.domain}"
 
-  # Per-env delegated zone / hostname, e.g. "dev.support.lodge104.net" (null
-  # in global/, where stacks are not tied to a single env).
-  env_domain = local.is_global ? null : "${local.env}.${local.app_domain}"
-
-  # Whether this env also serves the production hostnames (support.<domain>
-  # and www.support.<domain>) in addition to its own env_domain. Set in
-  # <env>/env.hcl (prod only).
-  serves_app_domain = try(local.env_vars.serves_app_domain, false)
-
-  # Whether the env's ACM certificate also covers support.<domain> and
-  # www.support.<domain>. Separate from serves_app_domain so prod can hold a
-  # validated certificate before the cutover moves the CloudFront aliases.
-  app_domain_certificate = try(local.env_vars.app_domain_certificate, local.serves_app_domain)
-
-  # Public hosted zone of the apex domain (see project.hcl).
-  parent_zone_id = local.project_vars.parent_zone_id
+  # Per-env zone / hostname: prod owns app_domain itself, other envs get a
+  # subdomain, e.g. "dev.support.lodge104.net" (null in global/, where stacks
+  # are not tied to a single env).
+  env_domain = local.is_global ? null : (local.env == "prod" ? local.app_domain : "${local.env}.${local.app_domain}")
 
   # Standard mock policy for dependency blocks.
   mock_outputs_allowed_terraform_commands = ["init", "validate", "plan", "destroy"]

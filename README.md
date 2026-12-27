@@ -56,15 +56,15 @@ flowchart LR
 
 | Env | Hostname | Notes |
 |---|---|---|
-| `prod` | `support.lodge104.net` (+ `www.`) and `prod.support.lodge104.net` | 2–4 × t4g.medium, Aurora writer + reader (0.5–8 ACU), deletion protection, 30-day backups, EFS backups. **Migrating from Lightsail:** see [docs/migration-lightsail.md](docs/migration-lightsail.md) |
+| `prod` | `support.lodge104.net` (+ `www.`) | 2–4 × t4g.medium, Aurora writer + reader (0.5–8 ACU), deletion protection, 30-day backups, EFS backups. **Migrating from Lightsail:** see [docs/migration-lightsail.md](docs/migration-lightsail.md) |
 | `test` | `test.support.lodge104.net` | 2–4 × t4g.small (exercises the same rollout as prod), Aurora 0–4 ACU, auto-pause |
 | `dev` | <http://localhost:8080> | **Local only**, on the Floci emulator: [dev/floci/README.md](dev/floci/README.md) |
 
-All envs run in `us-east-1` (VPCs 10.30/10.31/10.32.0.0/16). DNS:
-`<env>.support.lodge104.net` is delegated from `lodge104.net`
-(`global/route53-env-delegation`, NS + DS for DNSSEC). The production names
-`support.` and `www.support.` are records in the `lodge104.net` zone itself
-(`global/route53-prod-cutover`).
+All envs run in `us-east-1` (VPCs 10.30/10.31/10.32.0.0/16). DNS: prod owns
+the hosted zone `support.lodge104.net`, delegated from `lodge104.net`
+(`global/route53-delegation`, NS + DS for DNSSEC). `<env>.support.lodge104.net`
+for dev and test is delegated from that prod zone
+(`global/route53-env-delegation`).
 
 Dev and test run the osTicket installer automatically on their empty
 database (the admin password is in the `<name>-osticket` secret). Prod never
@@ -165,19 +165,18 @@ cd global/ami-pipeline && terragrunt apply      # 1. AMI pipeline
 aws imagebuilder start-image-pipeline-execution \
   --image-pipeline-arn "$(terragrunt output -raw pipeline_arn)"   # 2. first AMI (~30 min)
 cd ../ami-rollout && terragrunt apply           # 3. rollout (needs no ASG yet)
-cd ../../test && terragrunt run --all apply     # 4. zones + env stacks
-cd ../global/route53-env-delegation && terragrunt apply   # 5. NS + DS in lodge104.net
+cd ../route53-prod && terragrunt apply         # 4. prod zone support.lodge104.net
+cd ../route53-test && terragrunt apply         # 5. test zone
+cd ../route53-env-delegation && terragrunt apply   # 6. NS + DS in the prod zone
+cd ../route53-delegation && terragrunt apply   # 7. NS + DS in lodge104.net
+cd ../../test && terragrunt run --all apply    # 8. env stacks
 ```
 
 `terragrunt run --all` in an env also applies `global/route53-<env>` and
 `global/ami-pipeline` as dependencies. ACM validation waits until the
-delegation exists, so on a brand-new env apply the zone and the delegation
-first:
-
-```bash
-cd global/route53-test && terragrunt apply
-cd ../route53-env-delegation && terragrunt apply
-```
+delegations exist, so apply them first (steps 4–7). Step 7 makes the prod zone
+authoritative for everything at and below `support.lodge104.net`; records for
+those names left in `lodge104.net` stop resolving.
 
 ### Plan and apply a stack
 

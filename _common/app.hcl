@@ -12,11 +12,10 @@
 # -----------------------------------------------------------------------------
 
 locals {
-  ctx    = read_terragrunt_config("${get_repo_root()}/_common/_env.hcl").locals
-  ost    = read_terragrunt_config("${get_repo_root()}/_common/shared/osticket.hcl").locals
-  rds    = read_terragrunt_config("${get_repo_root()}/_common/shared/rds.hcl").locals
-  app    = local.ctx.env_vars.app
-  public = local.ctx.is_prod ? local.ctx.app_domain : local.ctx.env_domain
+  ctx = read_terragrunt_config("${get_repo_root()}/_common/_env.hcl").locals
+  ost = read_terragrunt_config("${get_repo_root()}/_common/shared/osticket.hcl").locals
+  rds = read_terragrunt_config("${get_repo_root()}/_common/shared/rds.hcl").locals
+  app = local.ctx.env_vars.app
 }
 
 terraform {
@@ -111,7 +110,7 @@ inputs = {
   allow_install  = !local.ctx.is_prod
   auto_upgrade   = true
   helpdesk_name  = local.ost.helpdesk_name
-  helpdesk_url   = "https://${local.public}/"
+  helpdesk_url   = "https://${local.ctx.env_domain}/"
   system_email   = local.ctx.is_prod ? "support@${local.ctx.domain}" : "helpdesk@${local.ctx.env_domain}"
   admin_email    = local.ost.admin_email
   admin_username = local.ost.admin_username

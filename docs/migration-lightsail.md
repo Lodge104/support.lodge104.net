@@ -14,7 +14,7 @@ and keeps Lightsail as a rollback target until the new stack has proven itself.
 | Plugins | `auth-oauth2`, `storage-s3` (2 instances), `audit` (phar) | Baked into the AMI (`_common/shared/osticket.hcl`) |
 | Mail | Inbound: Gmail IMAP (OAuth2) for `support@lodge104.net`. Outbound: SES SMTP 587 | Unchanged (settings live in the DB). New SES SMTP user from `prod/us-east-1/ses` |
 | Cron | root crontab, `api/cron.php` every minute | systemd timer, EFS-locked |
-| CDN / DNS | Lightsail distribution `lodge104-support-cdn` (d20qjikzgqcdex.cloudfront.net) holds the CNAMEs `support.` and `www.support.`. Route 53 A-alias records in `lodge104.net` (DNSSEC) | Prod CloudFront + WAF; `global/route53-prod-cutover` |
+| CDN / DNS | Lightsail distribution `lodge104-support-cdn` (d20qjikzgqcdex.cloudfront.net) holds the CNAMEs `support.` and `www.support.`. Route 53 A-alias records in `lodge104.net` (DNSSEC) | Prod CloudFront + WAF; records in the prod zone `support.lodge104.net` |
 
 > **Status at the time of writing:** the Lightsail instance was **stopped**
 > (console, 2026-12-24 16:20 UTC) and the Lightsail distribution is disabled,
@@ -26,7 +26,7 @@ and keeps Lightsail as a rollback target until the new stack has proven itself.
 - **SECRET_SALT must carry over.** osTicket encrypts stored credentials (plugin config, including the S3 secret key and the OAuth2 client secret, plus email account passwords) with `SECRET_SALT`. Prod's app secret gets the Lightsail value **before** the first prod instance boots.
 - **Schema upgrade:** the Lightsail schema is from 1.17.x, so the first prod instance runs `php manage.php upgrade` (`auto_upgrade = true`) under an EFS lock.
 - **Plugin paths must match.** osTicket records each plugin's `install_path` (`plugins/storage-s3`, `plugins/auth-oauth2`, `plugins/audit.phar`). Check the Lightsail values (step 2) against `plugin_dirs`/`plugin_phars` in `_common/shared/osticket.hcl` before building the AMI prod will use.
-- **Helpdesk URL** stays `https://support.lodge104.net/`. While testing on `prod.support.lodge104.net`, links in emails point at the production name. That's expected.
+- **Helpdesk URL** stays `https://support.lodge104.net/`. Prod has no other hostname, so test it through a hosts entry (step 5) before publishing DNS.
 - **No automatic rollout during the migration.** Disable the promotion rule while you work, so a test refresh can't start a prod refresh mid-migration:
 
   ```bash
@@ -38,17 +38,35 @@ and keeps Lightsail as a rollback target until the new stack has proven itself.
 ## 0. Prerequisites (days before)
 
 1. Deploy `dev` and `test` and let at least one AMI roll through them (README "First deployment"). This proves the AMI, the bootstrap and the rollout.
-2. Deploy prod **except** `app` and `attachments`:
+2. Free the CloudFront aliases. CloudFront rejects a `support.` or
+   `www.support.` alias that another distribution holds (`CNAMEAlreadyExists`).
+   Find the holder and remove both aliases from it:
+
+   ```bash
+   aws cloudfront list-distributions \
+     --query "DistributionList.Items[?contains(to_string(Aliases.Items),'support.lodge104.net')].[Id,DomainName]"
+   aws lightsail get-distributions --query 'distributions[].[name,alternativeDomainNames]'
+   ```
+
+3. Create the prod zone and delegate it. From this point the new zone answers
+   for `support.lodge104.net`, and records for it left in `lodge104.net` are
+   ignored, so copy over anything you still need first.
+
+   ```bash
+   cd global/route53-prod && terragrunt apply
+   cd ../route53-env-delegation && terragrunt apply   # dev/test NS + DS
+   cd ../route53-delegation && terragrunt apply       # NS + DS in lodge104.net
+   ```
+
+4. Deploy prod **except** `app`, `attachments` and `route53` (the public records):
 
    ```bash
    cd prod
-   terragrunt run --all apply \
-     --queue-exclude-dir us-east-1/app --queue-exclude-dir us-east-1/attachments
+   terragrunt run --all apply --queue-exclude-dir us-east-1/app \
+     --queue-exclude-dir us-east-1/attachments --queue-exclude-dir us-east-1/route53
    ```
 
-   `prod/env.hcl` has `app_domain_certificate = true`, so the ACM cert already covers `support.` and `www.support.` (validated in the parent zone). It also has `serves_app_domain = false`: the Lightsail distribution still owns those CNAMEs, so CloudFront can't take them yet.
-
-3. **Adopt the attachments bucket** (no data moves):
+5. **Adopt the attachments bucket** (no data moves):
 
    ```bash
    cd prod/us-east-1/attachments
@@ -64,7 +82,7 @@ and keeps Lightsail as a rollback target until the new stack has proven itself.
 
    Block Public Access goes from all-off to all-on. The bucket is already `BucketOwnerEnforced` (no ACLs), and the plugin serves files through signed URLs, so nothing reads them publicly.
 
-4. Check the Lightsail DB for **other schemas** (decides step 9):
+6. Check the Lightsail DB for **other schemas** (decides step 9):
 
    ```sql
    SELECT schema_name FROM information_schema.schemata
@@ -163,7 +181,16 @@ prefix, e.g. `s3://lodge104-osticket-attachments/_migration/osticket.sql.gz`.
 
 5. Resume the processes (`aws autoscaling resume-processes --auto-scaling-group-name $ASG`), remove the shim override and apply `app` again. `min_size` goes back to 2 and the ASG adds the second instance.
 
-## 5. Verify on prod.support.lodge104.net
+## 5. Verify before publishing DNS
+
+The public records don't exist yet. Point your own machine at the prod
+distribution with a temporary hosts entry (remove the Lightsail one from step 1):
+
+```bash
+cd prod/us-east-1/cloudfront
+dig +short "$(terragrunt output -raw cloudfront_distribution_domain_name)"
+# add "<one of those IPs> support.lodge104.net" to /etc/hosts
+```
 
 - Staff login at `/scp/` with existing accounts.
 - Open a ticket with an attachment: the download must work. That proves the S3 plugin config and the SECRET_SALT carried over.
@@ -179,24 +206,19 @@ prefix, e.g. `s3://lodge104-osticket-attachments/_migration/osticket.sql.gz`.
 
 ## 6. Cutover (DNS)
 
-1. Detach the custom domains from the Lightsail distribution so CloudFront can claim the CNAMEs. In the console: **Networking → lodge104-support-cdn → Custom domains → Detach**. Or by CLI:
-
-   ```bash
-   aws lightsail detach-certificate-from-distribution --distribution-name lodge104-support-cdn
-   ```
-
-2. Set `serves_app_domain = true` in `prod/env.hcl` and apply `prod/us-east-1/cloudfront`. The distribution gains the `support.` and `www.support.` aliases.
-3. Apply `global/route53-prod-cutover`. It takes over the two A/AAAA alias records in place (`allow_overwrite`), so there's no NXDOMAIN window.
-4. Set **Helpdesk Status = Online** in the prod admin. Check https://support.lodge104.net/ and https://www.support.lodge104.net/ (301 to apex).
-5. Re-enable the rollout promotion rule (see "Key facts").
+1. Remove the temporary hosts entry.
+2. Apply `prod/us-east-1/route53`. It publishes the A/AAAA alias records for
+   `support.` and `www.support.` in the prod zone.
+3. Set **Helpdesk Status = Online** in the prod admin. Check https://support.lodge104.net/ and https://www.support.lodge104.net/ (301 to apex).
+4. Re-enable the rollout promotion rule (see "Key facts").
 
 ## 7. Rollback (until step 9)
 
-- **Before step 6:** nothing public changed. Restore the Lightsail crontab (`sudo crontab ~/crontab.bak`), set Helpdesk Online and re-enable the Lightsail distribution.
-- **After step 6:**
-  1. UPSERT the two parent-zone records back to the Lightsail CDN (alias `d20qjikzgqcdex.cloudfront.net`, hosted zone `Z2FDTNDATAQYW2`) with `aws route53 change-resource-record-sets`.
-  2. Set `serves_app_domain = false` and re-apply prod `cloudfront`.
-  3. Re-attach the Lightsail domains and certificate.
+- **Before step 6:** prod has no public records. Restore the Lightsail crontab (`sudo crontab ~/crontab.bak`) and set Helpdesk Online.
+- **To serve from Lightsail again:**
+  1. Remove the two aliases from the prod distribution (`_common/cloudfront.hcl`) and apply prod `cloudfront`.
+  2. Attach the domains and certificate to a Lightsail distribution.
+  3. In the prod zone `support.lodge104.net`, UPSERT A-alias records for both names to that distribution (hosted zone `Z2FDTNDATAQYW2`) with `aws route53 change-resource-record-sets`.
   4. Restore the crontab.
 
   Tickets created on AWS in the meantime must be re-entered by hand, so keep the window short.
@@ -209,5 +231,5 @@ prefix, e.g. `s3://lodge104-osticket-attachments/_migration/osticket.sql.gz`.
 
 ## 9. Decommission (after ~2 weeks)
 
-- Take a final snapshot of the Lightsail DB. Then delete it, **but only if step 0.4 found no other schemas**. Otherwise drop just `` `support.lodge104.net` ``.
+- Take a final snapshot of the Lightsail DB. Then delete it, **but only if step 0.6 found no other schemas**. Otherwise drop just `` `support.lodge104.net` ``.
 - Delete the Lightsail instance, its static IP, the distribution `lodge104-support-cdn`, and any Lightsail-era ACM validation records that are no longer used.

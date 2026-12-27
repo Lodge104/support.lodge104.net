@@ -1,16 +1,10 @@
 # -----------------------------------------------------------------------------
-# route53-env-delegation – NS + DS records in the lodge104.net parent zone that
-# delegate <env>.support.lodge104.net to the per-env zones.
-#
-# There is no intermediate support.lodge104.net zone: the production
-# hostnames (support. / www.support.) are records in the parent zone itself
-# (global/route53-prod-cutover), so delegating "support" would break them.
+# route53-env-delegation – NS + DS records in the prod zone support.lodge104.net
+# that delegate <env>.support.lodge104.net to the dev and test zones.
 # -----------------------------------------------------------------------------
 
 locals {
   ctx = read_terragrunt_config("${get_repo_root()}/_common/_env.hcl").locals
-
-  envs = ["dev", "test", "prod"]
 
   # apply is allowed too: the mocks only matter before the zones exist.
   mock_cmds = ["init", "validate", "plan", "apply", "destroy"]
@@ -38,24 +32,20 @@ dependency "test_zone" {
   mock_outputs_allowed_terraform_commands = local.mock_cmds
 }
 
+# Ordering only: the records are written into the prod zone.
 dependency "prod_zone" {
-  config_path = "${get_repo_root()}/global/route53-prod"
-  mock_outputs = {
-    name_servers                 = ["ns-9.awsdns-09.net", "ns-10.awsdns-10.org", "ns-11.awsdns-11.co.uk", "ns-12.awsdns-12.com"]
-    dnssec_signing_key_ds_record = "12345 13 2 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
-  }
-  mock_outputs_allowed_terraform_commands = local.mock_cmds
+  config_path  = "${get_repo_root()}/global/route53-prod"
+  skip_outputs = true
 }
 
 inputs = {
   create_zone = false
-  name        = local.ctx.domain # parent zone, looked up by name
+  name        = local.ctx.app_domain # prod zone, looked up by name
 
   records = merge([
     for env, zone in {
       dev  = dependency.dev_zone.outputs
       test = dependency.test_zone.outputs
-      prod = dependency.prod_zone.outputs
       } : {
       "${env}_delegation" = {
         full_name = "${env}.${local.ctx.app_domain}"
