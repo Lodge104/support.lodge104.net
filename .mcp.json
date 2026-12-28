@@ -13,12 +13,9 @@
 				"*"
 			]
 		},
-		"lodge104-documentation": {
+		"lodge104-docs": {
 			"url": "https://docs.lodge104.net/_mcp",
-			"type": "http",
-			"headers": {
-				"Authorization": "Bearer ${COPILOT_MCP_DOCS_TOKEN}"
-			}
+			"type": "http"
 		}
 	}
 }
