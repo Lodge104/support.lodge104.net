@@ -21,6 +21,9 @@
       "version": "1.2.4"
     }
   },
+  "containerEnv": {
+    "TG_DOWNLOAD_DIR": "/tmp/terragrunt-cache"
+  },
   "customizations": {
     "vscode": {
       "extensions": [
