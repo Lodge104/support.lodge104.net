@@ -16,11 +16,13 @@ and keeps Lightsail as a rollback target until the new stack has proven itself.
 | Cron | root crontab, `api/cron.php` every minute | systemd timer, EFS-locked |
 | CDN / DNS | Lightsail distribution `lodge104-support-cdn` (d20qjikzgqcdex.cloudfront.net) holds the CNAMEs `support.` and `www.support.`. Route 53 A-alias records in `lodge104.net` (DNSSEC) | Prod CloudFront + WAF; records in the prod zone `support.lodge104.net` |
 
-> **Status:** the data was migrated to prod on **2026-12-28** (steps 1–6):
-> 1821 tickets, 1419 users, 94 staff and 320 file records, schema upgraded to
-> 1.18. The Lightsail instance is stopped, with Apache stopped and its crontab
-> saved in `~/crontab.bak`. Still open: the SMTP and S3 credentials swap, the
-> attachment copy (step 8) and decommissioning (step 9).
+> **Status (2026-12-28):** the migration is done and prod serves
+> support.lodge104.net. The attachments are in the new bucket, and the old
+> bucket `lodge104-osticket-attachments` and the Lightsail support instance,
+> static IP and distribution are deleted, so rolling back to Lightsail
+> (step 7) is no longer possible. Still open: the old database
+> `lodge104-db-prod` (step 9) and the old IAM and SES SMTP users. The steps
+> below are kept as a record.
 
 ## Key facts
 
