@@ -1,7 +1,7 @@
 # -----------------------------------------------------------------------------
 # alb – internet-facing ALB in front of the osTicket ASG (CloudFront origin,
 # origin.<env_domain>). Ingress is restricted to CloudFront's
-# origin-facing prefix list; HTTP is redirected to HTTPS; targets are reached
+# origin-facing prefix list, HTTPS only (no port 80 listener); targets are reached
 # over HTTP inside the VPC (TLS terminates at the ALB).
 #
 # The ASG registers itself in the "app" target group (_modules/osticket-asg),
@@ -46,19 +46,14 @@ inputs = {
   idle_timeout = 120
 
   security_group_name = "${local.ctx.name}-alb"
+  # Only one rule may reference the CloudFront prefix list: it weighs 55 of the
+  # 60 rules a security group allows. CloudFront connects over HTTPS only.
   security_group_ingress_rules = {
     https_from_cloudfront = {
       from_port      = 443
       to_port        = 443
       ip_protocol    = "tcp"
       description    = "HTTPS from CloudFront origin-facing IP ranges"
-      prefix_list_id = local.ctx.region_vars.cloudfront_origin_facing_prefix_list_id
-    }
-    http_from_cloudfront = {
-      from_port      = 80
-      to_port        = 80
-      ip_protocol    = "tcp"
-      description    = "HTTP (redirected) from CloudFront origin-facing IP ranges"
       prefix_list_id = local.ctx.region_vars.cloudfront_origin_facing_prefix_list_id
     }
   }
@@ -71,15 +66,6 @@ inputs = {
   }
 
   listeners = {
-    http = {
-      port     = 80
-      protocol = "HTTP"
-      redirect = {
-        port        = "443"
-        protocol    = "HTTPS"
-        status_code = "HTTP_301"
-      }
-    }
     https = {
       port            = 443
       protocol        = "HTTPS"
