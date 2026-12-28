@@ -10,7 +10,7 @@ and keeps Lightsail as a rollback target until the new stack has proven itself.
 |---|---|---|
 | App | Instance `lodge104-support` (Bitnami LAMP, Debian 11, PHP 8.1, `micro_2_0`, static IP 52.55.171.251). osTicket **v1.17.4** in `/opt/bitnami/apache/htdocs` | ASG `net-lodge104-support-prod-osticket`, AL2023, PHP 8.4, osTicket **1.18.x** |
 | Database | Lightsail MySQL 8.0 `lodge104-db-prod` (private), schema `` `support.lodge104.net` ``, user `lodge104_support`, prefix `ost_`, ≈ 131 MB, utf8mb4_0900_ai_ci | Aurora MySQL 3 (8.0) Serverless v2, schema `osticket`, user `osticket`, prefix `ost_` |
-| Attachments | storage-s3 plugin, bucket `lodge104-osticket-attachments` (≈ 318 objects, 109 MB), IAM user `lodge104-osticket-s3` (over-broad policy) | Same bucket, **imported** into `prod/us-east-1/attachments`; new scoped IAM user |
+| Attachments | storage-s3 plugin, bucket `lodge104-osticket-attachments` (≈ 318 objects, 109 MB), IAM user `lodge104-osticket-s3` (over-broad policy) | New bucket `net-lodge104-support-prod-attachments` with a scoped IAM user. Files are copied **after** the cutover (step 8); until then prod keeps using the old bucket and key |
 | Plugins | `auth-oauth2`, `storage-s3` (2 instances), `audit` (phar) | Baked into the AMI (`_common/shared/osticket.hcl`) |
 | Mail | Inbound: Gmail IMAP (OAuth2) for `support@lodge104.net`. Outbound: SES SMTP 587 | Unchanged (settings live in the DB). New SES SMTP user from `prod/us-east-1/ses` |
 | Cron | root crontab, `api/cron.php` every minute | systemd timer, EFS-locked |
@@ -58,29 +58,18 @@ and keeps Lightsail as a rollback target until the new stack has proven itself.
    cd ../route53-delegation && terragrunt apply       # NS + DS in lodge104.net
    ```
 
-4. Deploy prod **except** `app`, `attachments` and `route53` (the public records):
+4. Deploy prod **except** `app` and `route53` (the public records):
 
    ```bash
    cd prod
    terragrunt run --all apply --queue-exclude-dir us-east-1/app \
-     --queue-exclude-dir us-east-1/attachments --queue-exclude-dir us-east-1/route53
+     --queue-exclude-dir us-east-1/route53
    ```
 
-5. **Adopt the attachments bucket** (no data moves):
-
-   ```bash
-   cd prod/us-east-1/attachments
-   B=lodge104-osticket-attachments
-   terragrunt import aws_s3_bucket.this $B
-   terragrunt import aws_s3_bucket_public_access_block.this $B
-   terragrunt import aws_s3_bucket_ownership_controls.this $B
-   terragrunt import aws_s3_bucket_versioning.this $B
-   terragrunt import aws_s3_bucket_server_side_encryption_configuration.this $B
-   terragrunt plan     # expect: PAB on, TLS-only policy, lifecycle, new IAM user + secret
-   terragrunt apply
-   ```
-
-   Block Public Access goes from all-off to all-on. The bucket is already `BucketOwnerEnforced` (no ACLs), and the plugin serves files through signed URLs, so nothing reads them publicly.
+5. **Leave the old attachments bucket alone.** `lodge104-osticket-attachments`
+   is not managed by Terraform. The migrated database keeps pointing the
+   storage-s3 plugin at it, with the old access key, until the files are copied
+   (step 8).
 
 6. Check the Lightsail DB for **other schemas** (decides step 9):
 
@@ -136,8 +125,15 @@ mysqldump -h <lightsail-db-endpoint> -u lodge104_support -p \
 ```
 
 Without `--databases` the dump has no `CREATE DATABASE`/`USE`, so it loads
-into the Aurora schema `osticket` unchanged. Upload it to a temporary private
-prefix, e.g. `s3://lodge104-osticket-attachments/_migration/osticket.sql.gz`.
+into the Aurora schema `osticket` unchanged. From a workstation with admin
+credentials, upload it to a temporary prefix and create a short-lived download
+link (the prod instance role has no S3 access):
+
+```bash
+B=net-lodge104-support-prod-attachments
+aws s3 cp osticket.sql.gz s3://$B/_migration/osticket.sql.gz
+aws s3 presign s3://$B/_migration/osticket.sql.gz --expires-in 3600
+```
 
 ## 4. First prod boot (no public traffic yet)
 
@@ -167,7 +163,7 @@ prefix, e.g. `s3://lodge104-osticket-attachments/_migration/osticket.sql.gz`.
    aws ssm start-session --target <instance-id>
    sudo -i
    cfg=/etc/osticket/instance.json
-   aws s3 cp s3://lodge104-osticket-attachments/_migration/osticket.sql.gz /tmp/
+   curl -fsS -o /tmp/osticket.sql.gz '<presigned URL>'
    M=$(aws secretsmanager get-secret-value --secret-id "$(jq -r .db_master_secret_arn $cfg)" \
          --query SecretString --output text)
    zcat /tmp/osticket.sql.gz | mysql -h "$(jq -r .db_host $cfg)" \
@@ -194,9 +190,7 @@ dig +short "$(terragrunt output -raw cloudfront_distribution_domain_name)"
 
 - Staff login at `/scp/` with existing accounts.
 - Open a ticket with an attachment: the download must work. That proves the S3 plugin config and the SECRET_SALT carried over.
-- **Admin → Manage → Plugins → Attachments on S3:**
-  - Replace the access key with the one from secret `net-lodge104-support-prod-storage-s3`.
-  - Save, then upload a test attachment.
+- **Admin → Manage → Plugins → Attachments on S3:** leave the bucket and access key as they are. They change in step 8.
 - **Admin → Emails:**
   - Outgoing SMTP: replace the credentials with the ones from `net-lodge104-support-prod-ses-credentials`.
   - Incoming (Gmail OAuth2): re-authorize if osTicket asks.
@@ -225,8 +219,22 @@ dig +short "$(terragrunt output -raw cloudfront_distribution_domain_name)"
 
 ## 8. After cutover
 
-- Delete the old IAM user `lodge104-osticket-s3` (its keys are no longer configured anywhere) and the old SES SMTP user.
-- Delete `s3://lodge104-osticket-attachments/_migration/`.
+- Delete the old SES SMTP user.
+- Delete `s3://net-lodge104-support-prod-attachments/_migration/`.
+- **Copy the attachments** (can happen later; object keys stay the same):
+
+  ```bash
+  aws s3 sync s3://lodge104-osticket-attachments s3://net-lodge104-support-prod-attachments
+  ```
+
+  Then, in **both** storage-s3 instances, set the bucket to
+  `net-lodge104-support-prod-attachments` and the access key to the one in
+  secret `net-lodge104-support-prod-storage-s3`. Run the `sync` once more to
+  catch files uploaded in between, and check that an old and a new attachment
+  both download.
+- Only after that, delete the old IAM user `lodge104-osticket-s3`, and the old
+  bucket once you no longer need it. **Deleting either earlier breaks every
+  existing attachment.**
 - Take a final instance snapshot (`aws lightsail create-instance-snapshot`), then stop the Lightsail instance.
 
 ## 9. Decommission (after ~2 weeks)

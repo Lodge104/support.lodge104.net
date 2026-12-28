@@ -6,7 +6,7 @@ S3 bucket plus a scoped IAM user for the osTicket [storage-s3](https://github.co
 - **IAM user:** may only list, get, put and delete in this bucket. The plugin only supports static keys, so an instance role can't be used.
 - **Secrets Manager:** the access key is stored as `{bucket, region, access_key_id, secret_access_key}`. Enter it in **Admin → Manage → Plugins → Attachments on S3 → Instances**.
 
-Prod adopts the existing Lightsail-era bucket with `terragrunt import` (see `docs/migration-lightsail.md`).
+The Lightsail-era files in `lodge104-osticket-attachments` are not managed here; `docs/migration-lightsail.md` describes copying them into the prod bucket.
 
 <!-- BEGINNING OF PRE-COMMIT-TERRAFORM DOCS HOOK -->
 ## Requirements

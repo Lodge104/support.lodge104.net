@@ -27,10 +27,6 @@ locals {
   # 30-day backups, EFS backups) default from is_prod in the _common
   # fragments -- set rds_* here only to deviate from them.
 
-  # Attachments bucket: adopt the existing Lightsail-era bucket (imported
-  # into prod/us-east-1/attachments) so stored files keep their keys.
-  attachments_bucket = "lodge104-osticket-attachments"
-
   # Email address subscribed to the alarm SNS topic (null = no subscription).
   alarm_email = null
 }

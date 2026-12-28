@@ -8,10 +8,7 @@ terraform {
 }
 
 # ---------------------------------------------------------------------------
-# Bucket. Prod adopts the existing Lightsail-era bucket
-# (lodge104-osticket-attachments) with `terragrunt import` -- see
-# docs/migration-lightsail.md -- so the 318 existing objects keep their keys
-# and the storage-s3 plugin config in the DB stays valid.
+# Bucket.
 # ---------------------------------------------------------------------------
 resource "aws_s3_bucket" "this" {
   bucket        = var.bucket_name

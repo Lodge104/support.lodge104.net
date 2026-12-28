@@ -78,6 +78,10 @@ inputs = {
   wait_for_deployment = false
   web_acl_id          = dependency.waf.outputs.web_acl_arn
 
+  # No S3 origin. The module's default would create an origin access control
+  # named "s3", which is unique per account, so only one env could apply.
+  origin_access_control = {}
+
   viewer_certificate = {
     acm_certificate_arn      = dependency.acm.outputs.acm_certificate_arn
     minimum_protocol_version = "TLSv1.2_2021"

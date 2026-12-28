@@ -2,8 +2,8 @@
 # attachments – S3 bucket + scoped IAM user for osTicket's storage-s3 plugin.
 #
 # Env-level knob: `attachments_bucket` in <env>/env.hcl (default
-# <project>-<env>-attachments). Prod sets it to the existing Lightsail-era
-# bucket and imports it (docs/migration-lightsail.md).
+# <project>-<env>-attachments). The Lightsail-era files are copied into the
+# prod bucket later (docs/migration-lightsail.md).
 # -----------------------------------------------------------------------------
 
 locals {
