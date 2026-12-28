@@ -2,7 +2,7 @@
 # attachments – S3 bucket + scoped IAM user for osTicket's storage-s3 plugin.
 #
 # Env-level knob: `attachments_bucket` in <env>/env.hcl (default
-# <project>-<env>-attachments). The Lightsail-era files are copied into the
+# <project>-<env>-att; osTicket's bucket field takes at most 30 characters). The Lightsail-era files are copied into the
 # prod bucket later (docs/migration-lightsail.md).
 # -----------------------------------------------------------------------------
 
@@ -15,7 +15,7 @@ terraform {
 }
 
 inputs = {
-  bucket_name   = try(local.ctx.env_vars.attachments_bucket, "${local.ctx.name}-attachments")
+  bucket_name   = try(local.ctx.env_vars.attachments_bucket, "${local.ctx.name}-att")
   force_destroy = !local.ctx.is_prod
 
   iam_user_name                  = "${local.ctx.name}-storage-s3"

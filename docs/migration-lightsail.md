@@ -10,7 +10,7 @@ and keeps Lightsail as a rollback target until the new stack has proven itself.
 |---|---|---|
 | App | Instance `lodge104-support` (Bitnami LAMP, Debian 11, PHP 8.1, `micro_2_0`, static IP 52.55.171.251). osTicket **v1.17.4** in `/opt/bitnami/apache/htdocs` | ASG `net-lodge104-support-prod-osticket`, AL2023, PHP 8.4, osTicket **1.18.x** |
 | Database | Lightsail MySQL 8.0 `lodge104-db-prod` (private), schema `` `support.lodge104.net` ``, user `lodge104_support`, prefix `ost_`, ≈ 131 MB, utf8mb4_0900_ai_ci | Aurora MySQL 3 (8.0) Serverless v2, schema `osticket`, user `osticket`, prefix `ost_` |
-| Attachments | storage-s3 plugin, bucket `lodge104-osticket-attachments` (≈ 318 objects, 109 MB), IAM user `lodge104-osticket-s3` (over-broad policy) | New bucket `net-lodge104-support-prod-attachments` with a scoped IAM user. Files are copied **after** the cutover (step 8); until then prod keeps using the old bucket and key |
+| Attachments | storage-s3 plugin, bucket `lodge104-osticket-attachments` (≈ 318 objects, 109 MB), IAM user `lodge104-osticket-s3` (over-broad policy) | New bucket `net-lodge104-support-prod-att` with a scoped IAM user. Files are copied **after** the cutover (step 8); until then prod keeps using the old bucket and key |
 | Plugins | `auth-oauth2`, `storage-s3` (2 instances), `audit` (phar) | Baked into the AMI (`_common/shared/osticket.hcl`) |
 | Mail | Inbound: Gmail IMAP (OAuth2) for `support@lodge104.net`. Outbound: SES SMTP 587 | Unchanged (settings live in the DB). New SES SMTP user from `prod/us-east-1/ses` |
 | Cron | root crontab, `api/cron.php` every minute | systemd timer, EFS-locked |
@@ -131,7 +131,7 @@ credentials, upload it to a temporary prefix and create a short-lived download
 link (the prod instance role has no S3 access):
 
 ```bash
-B=net-lodge104-support-prod-attachments
+B=net-lodge104-support-prod-att
 aws s3 cp osticket.sql.gz s3://$B/_migration/osticket.sql.gz
 aws s3 presign s3://$B/_migration/osticket.sql.gz --expires-in 3600
 ```
@@ -221,15 +221,15 @@ dig +short "$(terragrunt output -raw cloudfront_distribution_domain_name)"
 ## 8. After cutover
 
 - Delete the old SES SMTP user.
-- Delete `s3://net-lodge104-support-prod-attachments/_migration/`.
+- Delete `s3://net-lodge104-support-prod-att/_migration/`.
 - **Copy the attachments** (can happen later; object keys stay the same):
 
   ```bash
-  aws s3 sync s3://lodge104-osticket-attachments s3://net-lodge104-support-prod-attachments
+  aws s3 sync s3://lodge104-osticket-attachments s3://net-lodge104-support-prod-att
   ```
 
   Then, in **both** storage-s3 instances, set the bucket to
-  `net-lodge104-support-prod-attachments` and the access key to the one in
+  `net-lodge104-support-prod-att` and the access key to the one in
   secret `net-lodge104-support-prod-storage-s3`. Run the `sync` once more to
   catch files uploaded in between, and check that an old and a new attachment
   both download.
