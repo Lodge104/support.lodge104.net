@@ -24,6 +24,11 @@ trap 'rm -rf "$composer_home"' EXIT
 export COMPOSER_HOME="$composer_home" COMPOSER_ALLOW_SUPERUSER=1
 
 cd "$src"
+# storage-s3 loads lib/GuzzleHttp/functions.php, which Guzzle 8 removed, and
+# upstream does not constrain the version: keep Composer on Guzzle 7.
+sed -i "s|'requires' => array(|&\n        'guzzlehttp/guzzle' => array('version' => '^7.9'),|" storage-s3/plugin.php
+grep -q "'guzzlehttp/guzzle' => array" storage-s3/plugin.php
+
 # Resolves composer dependencies (AWS SDK for storage-s3, OAuth2 client, ...)
 # into lib/ and maps them into each plugin folder.
 php make.php hydrate
@@ -41,6 +46,10 @@ for p in ${PLUGIN_PHARS:-}; do
   php -d phar.readonly=0 make.php build "$p"
   install -m 0644 "$p.phar" "$dest/$p.phar"
 done
+
+if [[ -d "$dest/storage-s3" ]]; then
+  php -r 'chdir($argv[1]); require "lib/Aws/functions.php"; require "lib/GuzzleHttp/functions.php";' "$dest/storage-s3"
+fi
 
 git -C "$src" rev-parse HEAD >/opt/osticket/PLUGINS_REF
 cd /

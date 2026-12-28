@@ -16,10 +16,11 @@ and keeps Lightsail as a rollback target until the new stack has proven itself.
 | Cron | root crontab, `api/cron.php` every minute | systemd timer, EFS-locked |
 | CDN / DNS | Lightsail distribution `lodge104-support-cdn` (d20qjikzgqcdex.cloudfront.net) holds the CNAMEs `support.` and `www.support.`. Route 53 A-alias records in `lodge104.net` (DNSSEC) | Prod CloudFront + WAF; records in the prod zone `support.lodge104.net` |
 
-> **Status at the time of writing:** the Lightsail instance was **stopped**
-> (console, 2026-12-24 16:20 UTC) and the Lightsail distribution is disabled,
-> so support.lodge104.net is currently not serving. The database is still
-> running. Step 1 starts the instance for the data copy.
+> **Status:** the data was migrated to prod on **2026-12-28** (steps 1–6):
+> 1821 tickets, 1419 users, 94 staff and 320 file records, schema upgraded to
+> 1.18. The Lightsail instance is stopped, with Apache stopped and its crontab
+> saved in `~/crontab.bak`. Still open: the SMTP and S3 credentials swap, the
+> attachment copy (step 8) and decommissioning (step 9).
 
 ## Key facts
 
