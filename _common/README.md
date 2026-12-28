@@ -86,6 +86,7 @@ Optional (default in brackets):
 | `rds_final_snapshot` | rds | `is_prod` |
 | `rds_backup_retention_period` | rds | `30` in prod, `7` otherwise |
 | `attachments_bucket` | attachments | `<name>-att` (max. 30 characters, the osTicket field limit) |
+| `attachments_replica_region` | attachments – replica bucket `<bucket>-replica` in Deep Archive | none (prod: `us-west-1`) |
 | `alarm_email` | monitoring – SNS email subscription | `null` |
 | `cloudfront_origin_read_timeout` | cloudfront | `60` |
 

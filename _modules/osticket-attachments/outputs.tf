@@ -17,3 +17,8 @@ output "iam_user_name" {
   description = "IAM user the storage-s3 plugin authenticates as."
   value       = aws_iam_user.plugin.name
 }
+
+output "replica_bucket_id" {
+  description = "Deep Archive replica bucket name (null without a replica)."
+  value       = one(aws_s3_bucket.replica[*].id)
+}

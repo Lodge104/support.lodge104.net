@@ -35,3 +35,9 @@ variable "secret_recovery_window_in_days" {
     error_message = "Must be 0 or between 7 and 30."
   }
 }
+
+variable "replica_region" {
+  description = "Region for an automatically replicated Glacier Deep Archive copy of the bucket (null = no replica)."
+  type        = string
+  default     = null
+}

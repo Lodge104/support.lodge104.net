@@ -222,6 +222,7 @@ dig +short "$(terragrunt output -raw cloudfront_distribution_domain_name)"
 
 - Delete the old SES SMTP user.
 - Delete `s3://net-lodge104-support-prod-att/_migration/`.
+- Apply `prod/us-east-1/attachments` **before** copying, so that the replica in us-west-1 exists and every copied file replicates to it.
 - **Copy the attachments** (can happen later; object keys stay the same):
 
   ```bash

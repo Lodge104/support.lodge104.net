@@ -27,6 +27,9 @@ locals {
   # 30-day backups, EFS backups) default from is_prod in the _common
   # fragments -- set rds_* here only to deviate from them.
 
+  # Disaster-recovery copy of the attachments (Glacier Deep Archive).
+  attachments_replica_region = "us-west-1"
+
   # Email address subscribed to the alarm SNS topic (null = no subscription).
   alarm_email = null
 }
