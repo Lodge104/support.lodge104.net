@@ -1,0 +1,44 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: mixed-line-ending
+
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: v1.92.0
+    hooks:
+      - id: terraform_fmt
+      - id: terraform_docs
+        args:
+          - --hook-config=--path-to-file=README.md
+          - --hook-config=--add-to-existing-file=true
+          - --hook-config=--create-file-if-not-exist=true
+        # Only the reusable modules have terraform-docs READMEs; Terragrunt
+        # shims/fragments are documented in _common/README.md.
+        files: ^_modules/
+
+  # Terragrunt layout checks (#45). Same checks as
+  # .github/workflows/terragrunt-validate.yml.
+  - repo: local
+    hooks:
+      - id: terragrunt-hcl-fmt
+        name: terragrunt hcl fmt --check
+        entry: terragrunt hcl fmt --check
+        language: system
+        files: \.hcl$
+        pass_filenames: false
+      - id: terragrunt-lint-shims
+        name: thin-shim lint (scripts/lint-shims.sh)
+        entry: scripts/lint-shims.sh
+        language: system
+        files: (^|/)(terragrunt|env|region|project|root)\.hcl$|^_common/
+        pass_filenames: false
+      - id: bash-syntax
+        name: bash -n (scripts + AMI build files)
+        entry: bash -n
+        language: system
+        files: ^(scripts|_modules/image-pipeline/files)/.*\.sh$

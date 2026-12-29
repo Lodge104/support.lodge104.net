@@ -1,0 +1,3 @@
+# The deploy workflow applies Terraform from this repository with AWS access,
+# so every change needs an owner's review.
+*  @nranderson
