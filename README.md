@@ -73,11 +73,11 @@ installs; it runs on the migrated Lightsail database.
 ## AMI pipeline and deploy
 
 ```text
-Mon 01:00 CT  Image Builder (global/ami-pipeline)
+Sat 14:00 ET  Image Builder (global/ami-pipeline)
                 newest AL2023 arm64 + dnf --releasever=latest
                 + newest osTicket 1.18.x + PHP 8.4.x + pinned plugins
                 → test phase → AMI + SSM /imagebuilder/net-lodge104-support/latest
-              │ 09:00 UTC (.github/workflows/ami-deploy.yml, GitHub-hosted runner)
+              │ Sun 00:17 ET (.github/workflows/ami-deploy.yml, GitHub-hosted runner)
               ▼
            test: pin AMI → apply launch template → instance refresh (bake 1 h)
               ▼ approval in the `prod` GitHub environment
@@ -220,7 +220,7 @@ sudo journalctl -u osticket-bootstrap      # boot log (also in CloudWatch)
 | Resize an environment (instances, DB ACUs) | Edit `<env>/env.hcl` |
 | Change a setting for all environments | Edit `_common/<stack>.hcl` |
 | Bump a module version | `terraform { source }` in `_common/<stack>.hcl` |
-| Change what is baked into the AMI | Edit `_modules/image-pipeline/files/*` or `_common/shared/osticket.hcl`, apply `global/ami-pipeline`, then start a pipeline run (or wait for Monday) |
+| Change what is baked into the AMI | Edit `_modules/image-pipeline/files/*` or `_common/shared/osticket.hcl`, apply `global/ami-pipeline`, then start a pipeline run (or wait for Saturday) |
 | Build an AMI now | `aws imagebuilder start-image-pipeline-execution --image-pipeline-arn <arn>` |
 | Roll back to a previous AMI | Run the `ami-deploy` workflow with `ami_id` set; it goes through test, then prod (the AMI lifecycle keeps 6 images). During a refresh: `aws autoscaling rollback-instance-refresh` |
 | Roll out a launch template change from `app` | Apply `app`, then run the `ami-deploy` workflow |

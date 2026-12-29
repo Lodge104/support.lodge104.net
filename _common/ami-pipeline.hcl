@@ -27,9 +27,9 @@ inputs = {
   web_root             = local.ost.web_root
   ssm_parameter_name   = local.ost.ami_ssm_parameter
 
-  # Monday 01:00 US Central; the ami-deploy workflow picks the image up at
-  # 09:00 UTC.
-  schedule_expression = "cron(0 1 ? * mon *)"
-  schedule_timezone   = "America/Chicago"
+  # Saturday 14:00 US Eastern; the ami-deploy workflow picks the image up early
+  # Sunday (00:17 Eastern), leaving Sunday to fix a bad deploy.
+  schedule_expression = "cron(0 14 ? * sat *)"
+  schedule_timezone   = "America/New_York"
   keep_images         = 6
 }

@@ -4,8 +4,9 @@ name: ami-deploy
 
 on:
   schedule:
-    # Mondays, after the 01:00 US Central image build.
-    - cron: "0 9 * * 1"
+    # Sundays, after the Saturday 14:00 Eastern image build.
+    - cron: "17 0 * * 0"
+      timezone: "America/New_York"
   workflow_dispatch:
     inputs:
       ami_id:
