@@ -651,3 +651,36 @@ resource "aws_cloudwatch_event_target" "build_failed" {
 
   depends_on = [aws_iam_role_policy.notify]
 }
+
+# Refreshes of the ASGs running these images (scripts/ami-deploy.sh).
+resource "aws_cloudwatch_event_rule" "refresh_failed" {
+  name        = "${var.name}-ami-refresh-failed"
+  description = "osTicket instance refresh failed, was cancelled or is rolling back"
+  event_pattern = jsonencode({
+    source = ["aws.autoscaling"]
+    "detail-type" = [
+      "EC2 Auto Scaling Instance Refresh Failed",
+      "EC2 Auto Scaling Instance Refresh Cancelled",
+      "EC2 Auto Scaling Instance Refresh Rollback Started",
+      "EC2 Auto Scaling Instance Refresh Rollback Failed",
+    ]
+    detail = { AutoScalingGroupName = [{ prefix = "${var.name}-" }] }
+  })
+}
+
+resource "aws_cloudwatch_event_target" "refresh_failed" {
+  rule     = aws_cloudwatch_event_rule.refresh_failed.name
+  arn      = local.failure_topic_arn
+  role_arn = one(aws_iam_role.notify[*].arn)
+
+  input_transformer {
+    input_paths = {
+      event = "$.detail-type"
+      group = "$.detail.AutoScalingGroupName"
+      time  = "$.time"
+    }
+    input_template = "\"<group>: <event> at <time>. Check the ami-deploy workflow and the Auto Scaling group.\""
+  }
+
+  depends_on = [aws_iam_role_policy.notify]
+}

@@ -12,7 +12,7 @@ Weekly EC2 Image Builder pipeline for the osTicket AMI (AL2023 arm64).
 - **Versions:** component and recipe versions are derived from content hashes, so any file change yields a new immutable version.
 - **Distribution:** the AMI plus the SSM parameter `/imagebuilder/...` (`aws:ec2:image`). Nothing touches launch templates: deploys are `scripts/ami-deploy.sh`.
 - **Lifecycle:** keeps the newest `keep_images` AMIs (rollback targets) and never deletes an AMI launched in the last 30 days.
-- **Notifications:** an SNS topic (CMK-encrypted) gets build status. EventBridge sends FAILED builds to `failure_topic_name` (the shared `lodge104-lambda` topic), or to the build topic when that is unset.
+- **Notifications:** an SNS topic (CMK-encrypted) gets build status. EventBridge sends FAILED builds to `failure_topic_name` (the shared `lodge104-lambda` topic), or to the build topic when that is unset. Failed, cancelled and rolling-back instance refreshes go to the same place.
 - **Service-linked role:** the module creates `AWSServiceRoleForImageBuilder`. If the account already has it, import it before applying: `terragrunt import aws_iam_service_linked_role.imagebuilder arn:aws:iam::<account-id>:role/aws-service-role/imagebuilder.amazonaws.com/AWSServiceRoleForImageBuilder`.
 - **Network:** build and test instances run in the default VPC, which must have DNS support enabled.
 
@@ -40,7 +40,9 @@ No modules.
 | Name | Type |
 | ---- | ---- |
 | [aws_cloudwatch_event_rule.build_failed](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_event_rule) | resource |
+| [aws_cloudwatch_event_rule.refresh_failed](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_event_rule) | resource |
 | [aws_cloudwatch_event_target.build_failed](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_event_target) | resource |
+| [aws_cloudwatch_event_target.refresh_failed](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_event_target) | resource |
 | [aws_iam_instance_profile.build](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_instance_profile) | resource |
 | [aws_iam_role.build](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
 | [aws_iam_role.lifecycle](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
