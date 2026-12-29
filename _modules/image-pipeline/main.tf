@@ -327,7 +327,9 @@ resource "aws_iam_role_policy_attachment" "build" {
 
 data "aws_iam_policy_document" "build_artifacts" {
   statement {
-    actions   = ["s3:GetObject"]
+    actions = ["s3:GetObject"]
+    # Keys carry content hashes; the wildcard stays inside the build files prefix.
+    #tfsec:ignore:aws-iam-no-policy-wildcards
     resources = ["${aws_s3_bucket.artifacts.arn}/files/*"]
   }
 }
@@ -364,9 +366,12 @@ resource "aws_security_group" "build" {
   vpc_id      = data.aws_vpc.default.id
 
   egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
+    from_port = 0
+    to_port   = 0
+    protocol  = "-1"
+    # Package mirrors and GitHub have no stable IP ranges, and there is no
+    # NAT or proxy to filter through.
+    #tfsec:ignore:aws-ec2-no-public-egress-sgr
     cidr_blocks = ["0.0.0.0/0"]
     description = "dnf, GitHub, getcomposer.org, AWS APIs"
   }

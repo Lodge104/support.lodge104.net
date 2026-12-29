@@ -97,6 +97,8 @@ resource "aws_s3_bucket_policy" "this" {
 # keys (no instance-profile credentials), so this is the one long-lived key in
 # the stack; it is scoped to this bucket and stored in Secrets Manager.
 # ---------------------------------------------------------------------------
+# A single-purpose machine user: a group would add nothing.
+#tfsec:ignore:aws-iam-no-user-attached-policies
 resource "aws_iam_user" "plugin" {
   name = var.iam_user_name
   path = "/osticket/"
@@ -113,7 +115,9 @@ data "aws_iam_policy_document" "plugin" {
     sid = "Objects"
     # The plugin's uploader sends x-amz-acl (default "private") and uses
     # multipart uploads for large files.
-    actions   = ["s3:GetObject", "s3:PutObject", "s3:PutObjectAcl", "s3:DeleteObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"]
+    actions = ["s3:GetObject", "s3:PutObject", "s3:PutObjectAcl", "s3:DeleteObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"]
+    # Object keys are chosen by osTicket; the wildcard stays inside this bucket.
+    #tfsec:ignore:aws-iam-no-policy-wildcards
     resources = ["${aws_s3_bucket.this.arn}/*"]
   }
 }

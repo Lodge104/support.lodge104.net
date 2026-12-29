@@ -237,7 +237,7 @@ sudo journalctl -u osticket-bootstrap      # boot log (also in CloudWatch)
 | Thin-shim lint | `scripts/lint-shims.sh` | CI, pre-commit |
 | Offline render of all stacks | `scripts/render-snapshot.sh <dir>` | CI |
 | Local modules | `terraform init -backend=false && terraform validate` | CI |
-| AMI scripts | `bash -n`, `php -l` (AL2023 container), `py_compile` | CI, pre-commit (bash) |
+| AMI scripts | `bash -n`, `php -l` (AL2023 container) | CI, pre-commit (bash) |
 | `_env.hcl` resolution | `scripts/verify-env-helper.sh` | manual |
 | Terraform fmt / module docs | `terraform fmt`, `terraform-docs` | pre-commit |
 | Security scan | tfsec | CI (`main`) |

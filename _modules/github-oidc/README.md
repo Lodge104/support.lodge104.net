@@ -4,7 +4,7 @@ Keyless AWS access for the AMI deploy workflow. GitHub issues a signed OIDC toke
 
 A role can only be assumed when the token matches **all** of: this repository and organization (immutable IDs), the `main` branch, the role's GitHub environment, and `.github/workflows/ami-deploy-env.yml`. Pull requests, forks, other branches and other workflows are refused.
 
-The role can write the environment's AMI pin, its `app` state, new versions of its launch template and start its instance refresh. Note that it can **read** the `app` state, which holds the DB password and `SECRET_SALT`, so and new launch template versions decide what runs on the instances. Treat anything merged to `main` as privileged code.
+The role can write the environment's AMI pin, its `app` state, new versions of its launch template and start its instance refresh. Note that it can **read** the `app` state, which holds the DB password and `SECRET_SALT`, and new launch template versions decide what runs on the instances. Treat anything merged to `main` as privileged code.
 
 <!-- BEGINNING OF PRE-COMMIT-TERRAFORM DOCS HOOK -->
 ## Requirements
