@@ -1,6 +1,6 @@
 # monitoring
 
-SNS alarm topic (CMK-encrypted, optional email subscription) and CloudWatch alarms for one osTicket environment:
+CloudWatch alarms for one osTicket environment. They notify `alarm_topic_name` when set, otherwise the module's own SNS topic (CMK-encrypted, optional email subscription):
 
 | Alarm | Gates rollout |
 | ----- | :-----------: |
@@ -49,12 +49,14 @@ No modules.
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_iam_policy_document.key](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
+| [aws_region.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/region) | data source |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_alarm_email"></a> [alarm\_email](#input\_alarm\_email) | Email subscribed to the alarm topic (null = none). | `string` | `null` | no |
+| <a name="input_alarm_topic_name"></a> [alarm\_topic\_name](#input\_alarm\_topic\_name) | Existing unencrypted SNS topic the alarms notify (null = this module's topic). | `string` | `null` | no |
 | <a name="input_alb_arn_suffix"></a> [alb\_arn\_suffix](#input\_alb\_arn\_suffix) | n/a | `string` | n/a | yes |
 | <a name="input_db_cluster_id"></a> [db\_cluster\_id](#input\_db\_cluster\_id) | n/a | `string` | n/a | yes |
 | <a name="input_db_connections_threshold"></a> [db\_connections\_threshold](#input\_db\_connections\_threshold) | n/a | `number` | `200` | no |

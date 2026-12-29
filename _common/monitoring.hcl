@@ -5,7 +5,9 @@
 # names go to the app stack, which tags the ASG with them, and an instance
 # refresh that trips one is failed and rolled back.
 #
-# Env-level knob: `alarm_email` in <env>/env.hcl (null = no subscription).
+# Env-level knobs in <env>/env.hcl:
+#   alarm_topic_name  existing topic the alarms notify (null = this stack's)
+#   alarm_email       subscription to this stack's topic (null = none)
 # -----------------------------------------------------------------------------
 
 locals {
@@ -51,4 +53,5 @@ inputs = {
   db_cluster_id           = dependency.rds.outputs.cluster_id
   efs_id                  = dependency.efs.outputs.id
   alarm_email             = try(local.ctx.env_vars.alarm_email, null)
+  alarm_topic_name        = try(local.ctx.env_vars.alarm_topic_name, null)
 }

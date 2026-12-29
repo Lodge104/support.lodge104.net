@@ -9,9 +9,11 @@ terraform {
 
 data "aws_caller_identity" "current" {}
 data "aws_partition" "current" {}
+data "aws_region" "current" {}
 
 locals {
-  alarm_actions = [aws_sns_topic.alarms.arn]
+  alarm_actions = [var.alarm_topic_name == null ? aws_sns_topic.alarms.arn :
+  "arn:${data.aws_partition.current.partition}:sns:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:${var.alarm_topic_name}"]
 
   alb_dimensions = {
     LoadBalancer = var.alb_arn_suffix

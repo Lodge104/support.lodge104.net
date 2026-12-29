@@ -87,7 +87,8 @@ Optional (default in brackets):
 | `rds_backup_retention_period` | rds | `30` in prod, `7` otherwise |
 | `attachments_bucket` | attachments | `<name>-att` (max. 30 characters, the osTicket field limit) |
 | `attachments_replica_region` | attachments – replica bucket `<bucket>-replica` in Deep Archive | none (prod: `us-west-1`) |
-| `alarm_email` | monitoring – SNS email subscription | `null` |
+| `alarm_topic_name` | monitoring – existing SNS topic the alarms notify | the stack's own topic (test, prod: `lodge104-lambda`) |
+| `alarm_email` | monitoring – email subscription to the stack's own topic | `null` |
 | `cloudfront_origin_read_timeout` | cloudfront | `60` |
 
 Values derived from `is_prod` without a knob: `allow_install` (app – dev/test

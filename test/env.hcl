@@ -22,4 +22,7 @@ locals {
     max_capacity             = 4
     seconds_until_auto_pause = 600
   }
+
+  # Alarms notify the shared account topic (Slack, email, SMS).
+  alarm_topic_name = "lodge104-lambda"
 }

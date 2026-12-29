@@ -30,6 +30,6 @@ locals {
   # Disaster-recovery copy of the attachments (Glacier Deep Archive).
   attachments_replica_region = "us-west-1"
 
-  # Email address subscribed to the alarm SNS topic (null = no subscription).
-  alarm_email = null
+  # Alarms notify the shared account topic (Slack, email, SMS).
+  alarm_topic_name = "lodge104-lambda"
 }

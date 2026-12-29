@@ -25,6 +25,12 @@ variable "alarm_email" {
   default     = null
 }
 
+variable "alarm_topic_name" {
+  description = "Existing unencrypted SNS topic the alarms notify (null = this module's topic)."
+  type        = string
+  default     = null
+}
+
 variable "target_5xx_threshold" {
   description = "Target 5xx responses per minute that count as breaching."
   type        = number
