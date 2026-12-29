@@ -69,6 +69,8 @@ resource "aws_iam_access_key" "smtp" {
 # is only ever shown once, so without this it only exists in Terraform state.
 # osTicket stores the SMTP password in its own DB (email account settings);
 # paste it from this secret when configuring the account.
+# Accepted: the AWS-managed Secrets Manager key is enough here.
+#tfsec:ignore:aws-ssm-secret-use-customer-key
 resource "aws_secretsmanager_secret" "smtp_credentials" {
   name                    = var.secret_name
   description             = "SES SMTP credentials for the ${var.name} IAM user."

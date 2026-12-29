@@ -88,6 +88,8 @@ resource "random_password" "admin" {
   special     = false
 }
 
+# Accepted: the AWS-managed Secrets Manager key is enough here.
+#tfsec:ignore:aws-ssm-secret-use-customer-key
 resource "aws_secretsmanager_secret" "app" {
   name                    = "${var.name}-osticket"
   description             = "osTicket DB password, SECRET_SALT and initial admin password"
@@ -214,6 +216,8 @@ resource "aws_vpc_security_group_ingress_rule" "db" {
 # -----------------------------------------------------------------------------
 # Logs (the CloudWatch agent writes to these; retention is managed here).
 # -----------------------------------------------------------------------------
+# Accepted: CloudWatch Logs encrypts at rest with an AWS-owned key.
+#tfsec:ignore:aws-cloudwatch-log-group-customer-key
 resource "aws_cloudwatch_log_group" "app" {
   for_each          = local.log_groups
   name              = "${local.log_group_prefix}/${each.value}"

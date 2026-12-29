@@ -156,6 +156,8 @@ resource "aws_wafv2_web_acl" "this" {
 # WAF logging requires a CloudWatch Logs log group whose name is prefixed
 # with "aws-waf-logs-" and a resource policy granting the WAF logging
 # service permission to write to it.
+# Accepted: CloudWatch Logs encrypts at rest with an AWS-owned key.
+#tfsec:ignore:aws-cloudwatch-log-group-customer-key
 resource "aws_cloudwatch_log_group" "waf" {
   name              = "aws-waf-logs-${var.name}"
   retention_in_days = var.log_retention_days
