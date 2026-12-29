@@ -1,6 +1,6 @@
 # -----------------------------------------------------------------------------
 # Values shared between the image pipeline (global/ami-pipeline), the app
-# stacks (<env>/<region>/app) and the rollout (global/ami-rollout).
+# stacks (<env>/<region>/app) and the deploy role (global/github-oidc).
 # -----------------------------------------------------------------------------
 
 locals {

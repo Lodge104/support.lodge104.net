@@ -46,7 +46,7 @@ A dev shim opts in with a second include, `include "floci"`.
 
 ## What dev does not test
 
-- **AMI build and rollout:** Image Builder and the rollout Lambda are not run.
+- **AMI build and deploy:** Image Builder and the deploy workflow are not run.
 - **Edge:** CloudFront and WAF are created but no traffic goes through them; no TLS.
 - **EFS:** `/mnt/efs` is a local folder, so dev runs one instance.
 - **The OS:** a container without systemd or cloud-init, with the host's CPU architecture (x86_64 on most PCs, not arm64).

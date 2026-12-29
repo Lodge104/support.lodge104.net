@@ -41,7 +41,7 @@ vpc, alb, efs, rds, monitoring,       route53 (env apex → CloudFront, origin. 
   global/ami-pipeline ─► app
 ses, attachments: standalone (credentials pasted into osTicket admin)
 global: route53-delegation (◄ route53-prod), route53-env-delegation (◄ route53-{dev,test},
-        route53-prod), ami-pipeline, ami-rollout
+        route53-prod), ami-pipeline, github-oidc
 ```
 
 `dev` runs on the Floci emulator. Its differences live entirely under `dev/`
@@ -61,7 +61,7 @@ conditionals here.
 | Bump the osTicket-plugins commit / add a plugin | `osticket_plugins_ref`, `plugin_dirs`, `plugin_phars` in `_common/shared/osticket.hcl` |
 | Change packages, vhost, PHP settings, boot logic, cron | `_modules/image-pipeline/files/*` (new AMI) |
 | Change the AMI build schedule / retention | `_common/ami-pipeline.hcl` |
-| Change rollout order or bake time | `_common/ami-rollout.hcl` |
+| Change deploy order or bake time | `.github/workflows/ami-deploy.yml` |
 | Change which alarms gate a rollout | `_modules/monitoring` (`rollout_alarm_names` output) |
 | Change the DB name / master user | `_common/shared/rds.hcl` |
 | Change Aurora parameters | `cluster_parameter_group` in `_common/rds.hcl` |
@@ -137,7 +137,7 @@ locals {
 - **`locals` are evaluated before dependencies.** Anything that uses `dependency.*.outputs` has to be written in `inputs`, not in `locals`.
 - **Relative `config_path` resolves from the stack.** `config_path = "../vpc"` in a fragment points at the sibling stack of whichever env includes it.
 - **SG rules live with the consumer.** The EFS and Aurora SGs have no ingress of their own. The app stack adds NFS/MySQL rules that reference the app SG, so efs/rds never depend on the app.
-- **The AMI and the ASG's template version are not Terraform's.** `_modules/osticket-asg` ignores `image_id` and the ASG's launch template version, and the rollout Lambda creates and assigns versions through gated refreshes. A `terragrunt apply` of `app` therefore never starts (or cancels) a refresh. Launch template changes land in `$Latest` and reach instances with the next rollout, or a manual `{"rollout":"<env>"}` invocation (README).
+- **The ASG's template version is not Terraform's.** `_modules/osticket-asg` builds the launch template from the SSM AMI pin but ignores the ASG's template version, which `scripts/ami-deploy.sh` sets through gated refreshes. A `terragrunt apply` of `app` therefore never starts (or cancels) a refresh; run the `ami-deploy` workflow to roll out template changes.
 - **AMI files are content-hashed.** Any edit under `_modules/image-pipeline/files/` (comments too) creates a new component and recipe version on the next `global/ami-pipeline` apply. It reaches instances at the next pipeline run.
 - **Prod's SECRET_SALT comes from Lightsail.** The `app` secret value is ignored after creation; it is set by hand during the migration. Changing the salt later breaks every stored credential (the S3 plugin keys, email passwords).
 - **`app` waits for the first AMI.** On a new account, the SSM parameter only exists after the first Image Builder run, so apply `global/ami-pipeline` and start a build before the env stacks.

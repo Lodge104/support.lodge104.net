@@ -4,7 +4,7 @@ variable "name" {
 }
 
 variable "project" {
-  description = "Project name; tags the ASG for the AMI rollout."
+  description = "Project name; tags the ASG for the AMI deploy."
   type        = string
 }
 
@@ -83,7 +83,7 @@ variable "root_volume_size" {
 }
 
 variable "ami_ssm_parameter" {
-  description = "SSM parameter with the newest AMI ID (initial image only; later images arrive through the rollout)."
+  description = "SSM parameter with the newest AMI ID. Only seeds the environment's AMI pin on creation."
   type        = string
 }
 

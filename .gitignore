@@ -28,7 +28,6 @@ override.tf.json
 *.key
 
 # ── Build output ─────────────────────────────────────────────────────────────
-_modules/ami-rollout/.build/
 **/__pycache__/
 dev/floci/.image-catalog.yaml
 .DS_Store

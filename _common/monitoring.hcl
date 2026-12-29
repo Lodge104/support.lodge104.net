@@ -1,7 +1,7 @@
 # -----------------------------------------------------------------------------
 # monitoring – SNS alarm topic and CloudWatch alarms for the osTicket stack.
 #
-# Two alarms (target 5xx, unhealthy hosts) also gate the AMI rollout: their
+# Two alarms (target 5xx, unhealthy hosts) also gate the AMI deploy: their
 # names go to the app stack, which tags the ASG with them, and an instance
 # refresh that trips one is failed and rolled back.
 #

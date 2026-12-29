@@ -63,7 +63,6 @@ jobs:
       - name: Script syntax
         run: |
           for s in scripts/*.sh _modules/image-pipeline/files/*.sh; do bash -n "$s"; done
-          python3 -m py_compile _modules/ami-rollout/src/rollout.py
 
   modules:
     name: terraform validate (${{ matrix.module }})
@@ -72,8 +71,8 @@ jobs:
       fail-fast: false
       matrix:
         module:
-          - ami-rollout
           - cloudfront-waf
+          - github-oidc
           - image-pipeline
           - monitoring
           - osticket-asg

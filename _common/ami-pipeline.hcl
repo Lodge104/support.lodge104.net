@@ -2,8 +2,8 @@
 # ami-pipeline (global) – weekly EC2 Image Builder pipeline for the osTicket
 # AMI: newest AL2023 arm64 + dnf --releasever=latest, httpd, PHP and the
 # newest osTicket patch release in the pinned minor (_common/shared/
-# osticket.hcl). Each AVAILABLE image writes its ID to the SSM parameter and
-# starts the gated rollout (global/ami-rollout).
+# osticket.hcl). Each AVAILABLE image writes its ID to the SSM parameter,
+# which .github/workflows/ami-deploy.yml deploys to test, then prod.
 # -----------------------------------------------------------------------------
 
 locals {
@@ -27,8 +27,8 @@ inputs = {
   web_root             = local.ost.web_root
   ssm_parameter_name   = local.ost.ami_ssm_parameter
 
-  # Monday 01:00 US Central; dev/test pick the image up right away, prod
-  # after test has baked (global/ami-rollout).
+  # Monday 01:00 US Central; the ami-deploy workflow picks the image up at
+  # 09:00 UTC.
   schedule_expression = "cron(0 1 ? * mon *)"
   schedule_timezone   = "America/Chicago"
   keep_images         = 6
