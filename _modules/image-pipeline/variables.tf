@@ -92,3 +92,9 @@ variable "notification_emails" {
   type        = list(string)
   default     = []
 }
+
+variable "failure_topic_name" {
+  description = "Existing unencrypted SNS topic for failed builds (null = this module's build topic)."
+  type        = string
+  default     = null
+}

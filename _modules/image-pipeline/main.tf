@@ -600,7 +600,54 @@ resource "aws_cloudwatch_event_rule" "build_failed" {
   })
 }
 
+locals {
+  failure_topic_arn = var.failure_topic_name == null ? aws_sns_topic.builds.arn : "arn:${data.aws_partition.current.partition}:sns:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:${var.failure_topic_name}"
+}
+
+# A role rather than a topic policy, so a topic owned elsewhere stays untouched.
+data "aws_iam_policy_document" "notify_assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["events.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
+  }
+}
+
+resource "aws_iam_role" "notify" {
+  count              = var.failure_topic_name == null ? 0 : 1
+  name               = "${var.name}-ami-build-failed"
+  assume_role_policy = data.aws_iam_policy_document.notify_assume.json
+}
+
+resource "aws_iam_role_policy" "notify" {
+  count = var.failure_topic_name == null ? 0 : 1
+  name  = "publish"
+  role  = aws_iam_role.notify[0].id
+  policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = "sns:Publish", Resource = local.failure_topic_arn }]
+  })
+}
+
 resource "aws_cloudwatch_event_target" "build_failed" {
-  rule = aws_cloudwatch_event_rule.build_failed.name
-  arn  = aws_sns_topic.builds.arn
+  rule     = aws_cloudwatch_event_rule.build_failed.name
+  arn      = local.failure_topic_arn
+  role_arn = one(aws_iam_role.notify[*].arn)
+
+  input_transformer {
+    input_paths = {
+      image = "$.resources[0]"
+      time  = "$.time"
+    }
+    input_template = "\"osTicket AMI build FAILED at <time>: <image>. Check EC2 Image Builder.\""
+  }
+
+  depends_on = [aws_iam_role_policy.notify]
 }

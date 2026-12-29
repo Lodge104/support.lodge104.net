@@ -12,7 +12,7 @@ Weekly EC2 Image Builder pipeline for the osTicket AMI (AL2023 arm64).
 - **Versions:** component and recipe versions are derived from content hashes, so any file change yields a new immutable version.
 - **Distribution:** the AMI plus the SSM parameter `/imagebuilder/...` (`aws:ec2:image`). Nothing touches launch templates: deploys are `scripts/ami-deploy.sh`.
 - **Lifecycle:** keeps the newest `keep_images` AMIs (rollback targets) and never deletes an AMI launched in the last 30 days.
-- **Notifications:** an SNS topic (CMK-encrypted) gets build status, and EventBridge sends FAILED builds to it.
+- **Notifications:** an SNS topic (CMK-encrypted) gets build status. EventBridge sends FAILED builds to `failure_topic_name` (the shared `lodge104-lambda` topic), or to the build topic when that is unset.
 - **Service-linked role:** the module creates `AWSServiceRoleForImageBuilder`. If the account already has it, import it before applying: `terragrunt import aws_iam_service_linked_role.imagebuilder arn:aws:iam::<account-id>:role/aws-service-role/imagebuilder.amazonaws.com/AWSServiceRoleForImageBuilder`.
 - **Network:** build and test instances run in the default VPC, which must have DNS support enabled.
 
@@ -29,7 +29,7 @@ Build logs are in CloudWatch: `/aws/imagebuilder/<pipeline-name>`.
 
 | Name | Version |
 | ---- | ------- |
-| <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 6.72 |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | 6.75.0 |
 
 ## Modules
 
@@ -44,7 +44,9 @@ No modules.
 | [aws_iam_instance_profile.build](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_instance_profile) | resource |
 | [aws_iam_role.build](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
 | [aws_iam_role.lifecycle](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
+| [aws_iam_role.notify](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
 | [aws_iam_role_policy.build_artifacts](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_iam_role_policy.notify](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_iam_role_policy_attachment.build](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy_attachment) | resource |
 | [aws_iam_role_policy_attachment.lifecycle](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy_attachment) | resource |
 | [aws_iam_service_linked_role.imagebuilder](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_service_linked_role) | resource |
@@ -75,6 +77,7 @@ No modules.
 | [aws_iam_policy_document.builds_key](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.builds_topic](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.lifecycle_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.notify_assume](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
 | [aws_region.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/region) | data source |
 | [aws_subnets.default](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/subnets) | data source |
@@ -84,6 +87,7 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_failure_topic_name"></a> [failure\_topic\_name](#input\_failure\_topic\_name) | Existing unencrypted SNS topic for failed builds (null = this module's build topic). | `string` | `null` | no |
 | <a name="input_image_scanning_enabled"></a> [image\_scanning\_enabled](#input\_image\_scanning\_enabled) | Scan output images with Amazon Inspector (requires Inspector enabled for EC2 in the account). | `bool` | `false` | no |
 | <a name="input_instance_types"></a> [instance\_types](#input\_instance\_types) | Build/test instance types (Graviton, matching the arm64 parent image). | `list(string)` | <pre>[<br/>  "t4g.small",<br/>  "t4g.medium"<br/>]</pre> | no |
 | <a name="input_keep_images"></a> [keep\_images](#input\_keep\_images) | Number of newest AMIs to keep as rollback targets. | `number` | `6` | no |

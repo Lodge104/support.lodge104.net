@@ -7,9 +7,6 @@ A role can only be assumed when the token matches **all** of: this repository an
 The role can write the environment's AMI pin, its `app` state, new versions of its launch template and start its instance refresh. Note that it can **read** the `app` state, which holds the DB password and `SECRET_SALT`, so and new launch template versions decide what runs on the instances. Treat anything merged to `main` as privileged code.
 
 <!-- BEGINNING OF PRE-COMMIT-TERRAFORM DOCS HOOK -->
-<!-- END OF PRE-COMMIT-TERRAFORM DOCS HOOK -->
-
-<!-- BEGIN_TF_DOCS -->
 ## Requirements
 
 | Name | Version |
@@ -20,7 +17,7 @@ The role can write the environment's AMI pin, its `app` state, new versions of i
 
 | Name | Version |
 | ---- | ------- |
-| <a name="provider_aws"></a> [aws](#provider\_aws) | 6.75.0 |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 6.72 |
 
 ## Modules
 
@@ -59,4 +56,4 @@ No modules.
 | Name | Description |
 | ---- | ----------- |
 | <a name="output_role_arns"></a> [role\_arns](#output\_role\_arns) | Set each as the AWS\_ROLE\_ARN secret of the matching GitHub environment. |
-<!-- END_TF_DOCS -->
+<!-- END OF PRE-COMMIT-TERRAFORM DOCS HOOK -->

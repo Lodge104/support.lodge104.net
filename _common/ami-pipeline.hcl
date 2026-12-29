@@ -32,4 +32,7 @@ inputs = {
   schedule_expression = "cron(0 14 ? * sat *)"
   schedule_timezone   = "America/New_York"
   keep_images         = 6
+
+  # Shared account topic (Slack, email, SMS) the Lambda error alarms use.
+  failure_topic_name = "lodge104-lambda"
 }
