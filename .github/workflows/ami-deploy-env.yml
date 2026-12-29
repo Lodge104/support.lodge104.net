@@ -1,0 +1,87 @@
+# Deploys one environment. The AWS role trusts only this file on main, inside
+# the matching GitHub environment (_modules/github-oidc).
+name: ami-deploy-env
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      ami_id:
+        required: false
+        type: string
+      allow_older:
+        required: false
+        type: boolean
+      bake_time_seconds:
+        required: true
+        type: number
+    outputs:
+      ami_id:
+        value: ${{ jobs.deploy.outputs.ami_id }}
+
+env:
+  TERRAGRUNT_VERSION: "1.2.4"
+  TERRAGRUNT_SHA256: "333353b0cf5de257062f8794028f6dafe3c321782776b3ae8462954afa740bf7"
+  TERRAFORM_VERSION: "1.17.3"
+
+jobs:
+  deploy:
+    name: deploy ${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 180
+    # Never cancel a deploy midway.
+    concurrency:
+      group: ami-deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      ami_id: ${{ steps.ami.outputs.ami_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Install Terragrunt
+        run: |
+          curl -fsSL -o terragrunt \
+            "https://github.com/gruntwork-io/terragrunt/releases/download/v${TERRAGRUNT_VERSION}/terragrunt_linux_amd64"
+          echo "${TERRAGRUNT_SHA256}  terragrunt" | sha256sum -c -
+          sudo install -m 0755 terragrunt /usr/local/bin/terragrunt
+
+      - name: AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-duration-seconds: 10800
+          role-session-name: ami-deploy-${{ inputs.environment }}-${{ github.run_id }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - name: Choose AMI
+        id: ami
+        env:
+          REQUESTED: ${{ inputs.ami_id }}
+        run: |
+          ami=${REQUESTED:-$(aws ssm get-parameter --name /imagebuilder/net-lodge104-support/latest \
+            --query Parameter.Value --output text)}
+          [[ $ami =~ ^ami-[0-9a-f]{8,17}$ ]] || { echo "::error::not an AMI ID"; exit 1; }
+          echo "ami_id=$ami" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          AMI_ID: ${{ steps.ami.outputs.ami_id }}
+          ALLOW_OLDER: ${{ inputs.allow_older || (inputs.environment == 'test' && inputs.ami_id != '') }}
+          BAKE_TIME_SECONDS: ${{ inputs.bake_time_seconds }}
+        run: scripts/ami-deploy.sh "$ENVIRONMENT" "$AMI_ID"

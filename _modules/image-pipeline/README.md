@@ -10,7 +10,7 @@ Weekly EC2 Image Builder pipeline for the osTicket AMI (AL2023 arm64).
   - Runtime: `osticket-bootstrap.{sh,service}` (EFS, secrets, DB user, first install, `ost-config.php`, schema upgrade, CloudWatch agent), `osticket-cron.{service,timer}` (EFS-locked `api/cron.php` every minute), the vhost, php.ini and `healthz.php`.
 - **Validate/test phases:** PHP extensions and versions, no `setup/`, plugins present, `httpd -t`, and healthz returning 503 when unconfigured.
 - **Versions:** component and recipe versions are derived from content hashes, so any file change yields a new immutable version.
-- **Distribution:** the AMI plus the SSM parameter `/imagebuilder/...` (`aws:ec2:image`). Nothing touches launch templates: rollout is `_modules/ami-rollout`.
+- **Distribution:** the AMI plus the SSM parameter `/imagebuilder/...` (`aws:ec2:image`). Nothing touches launch templates: deploys are `scripts/ami-deploy.sh`.
 - **Lifecycle:** keeps the newest `keep_images` AMIs (rollback targets) and never deletes an AMI launched in the last 30 days.
 - **Notifications:** an SNS topic (CMK-encrypted) gets build status, and EventBridge sends FAILED builds to it.
 - **Service-linked role:** the module creates `AWSServiceRoleForImageBuilder`. If the account already has it, import it before applying: `terragrunt import aws_iam_service_linked_role.imagebuilder arn:aws:iam::<account-id>:role/aws-service-role/imagebuilder.amazonaws.com/AWSServiceRoleForImageBuilder`.

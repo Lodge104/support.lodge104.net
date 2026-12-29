@@ -1,0 +1,42 @@
+# Weekly AMI deploy: newest Image Builder AMI -> test (1 h bake, alarms OK)
+# -> prod (after approval in the `prod` GitHub environment).
+name: ami-deploy
+
+on:
+  schedule:
+    # Mondays, after the 01:00 US Central image build.
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+    inputs:
+      ami_id:
+        description: "AMI to deploy (empty = newest build; an older one rolls back)"
+        required: false
+        type: string
+
+permissions: {}
+
+jobs:
+  test:
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/ami-deploy-env.yml
+    with:
+      environment: test
+      ami_id: ${{ inputs.ami_id }}
+      bake_time_seconds: 3600
+    secrets: inherit
+
+  prod:
+    needs: test
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/ami-deploy-env.yml
+    with:
+      environment: prod
+      # Exactly what test just ran; rollback permission follows the test run.
+      ami_id: ${{ needs.test.outputs.ami_id }}
+      allow_older: ${{ inputs.ami_id != '' }}
+      bake_time_seconds: 900
+    secrets: inherit

@@ -30,9 +30,9 @@ flowchart LR
 
     subgraph global [global/]
         ib[Image Builder<br/>weekly AMI] --> ssm[/SSM /imagebuilder/.../]
-        ib -- AVAILABLE --> ro[ami-rollout Lambda]
     end
-    ro -- instance refresh --> asg
+    gha[GitHub Actions<br/>ami-deploy] -- OIDC: apply + instance refresh --> asg
+    ssm --> gha
 ```
 
 - **Edge:** CloudFront terminates TLS (ACM). It applies the WAF (login rate limit, AWS managed rules for PHP/SQLi/bad inputs) and security headers. Static osTicket assets are cached; everything else passes through. A viewer-request function redirects `www.` and passes the viewer IP to the origin. The ALB only accepts CloudFront's origin-facing prefix list.
@@ -49,7 +49,7 @@ flowchart LR
   - Aurora MySQL Serverless v2 over TLS, with RDS-managed master credentials. Dev/test auto-pause.
   - Attachments in S3 via the storage-s3 plugin.
   - Sessions live in the database, so no sticky state is needed.
-- **AMIs:** a weekly Image Builder pipeline (`global/ami-pipeline`) builds from the newest AL2023 image. It picks up **patch releases only**: the newest osTicket `1.18.x` and PHP `8.4.x` (streams pinned in `_common/shared/osticket.hcl`). Each new AMI is rolled out blue/green by `global/ami-rollout` (see below).
+- **AMIs:** a weekly Image Builder pipeline (`global/ami-pipeline`) builds from the newest AL2023 image. It picks up **patch releases only**: the newest osTicket `1.18.x` and PHP `8.4.x` (streams pinned in `_common/shared/osticket.hcl`). Each new AMI is deployed blue/green by the `ami-deploy` GitHub Actions workflow (see below).
 - **Observability:** the CloudWatch agent (`opentelemetry` config) sends httpd/PHP/bootstrap logs and host metrics; OTLP is enabled for Omni. Also: ALB/Aurora/EFS alarms with SNS, Aurora Database Insights, and WAF logs.
 
 ## Environments
@@ -70,30 +70,38 @@ Dev and test run the osTicket installer automatically on their empty
 database (the admin password is in the `<name>-osticket` secret). Prod never
 installs; it runs on the migrated Lightsail database.
 
-## AMI pipeline and rollout
+## AMI pipeline and deploy
 
 ```text
 Mon 01:00 CT  Image Builder (global/ami-pipeline)
                 newest AL2023 arm64 + dnf --releasever=latest
                 + newest osTicket 1.18.x + PHP 8.4.x + pinned plugins
                 → test phase → AMI + SSM /imagebuilder/net-lodge104-support/latest
-              │ EventBridge: image AVAILABLE
+              │ 09:00 UTC (.github/workflows/ami-deploy.yml, GitHub-hosted runner)
               ▼
-           ami-rollout Lambda
-              ├─► dev  ASG instance refresh
-              └─► test ASG instance refresh ──(bake 1 h, alarms OK)──► prod ASG instance refresh
+           test: pin AMI → apply launch template → instance refresh (bake 1 h)
+              ▼ approval in the `prod` GitHub environment
+           prod: the same AMI (bake 15 min)
 ```
 
-- **Refresh mechanics:** each refresh creates a launch template version with the explicit AMI ID. It launches new instances before terminating old ones (min 100 % / max 200 % healthy), waits for `/healthz.php`, bakes, and **rolls back automatically** if the 5xx or unhealthy-host alarm fires.
-- **Gate:** prod only gets an image after test has run it successfully. After a failure, the launch template is re-pinned to the image the group still runs.
+- **Pin:** `/net-lodge104-support/<env>/ami-id` (SSM) is the AMI an environment should run. Terraform builds the launch template from it, so state records each deploy.
+- **Refresh:** `scripts/ami-deploy.sh` launches new instances before terminating old ones (min 100 % / max 200 % healthy), with the 5xx and unhealthy-host alarms and automatic rollback. If it fails, the pin and launch template go back to the running AMI.
+- **Gate:** prod only gets the AMI after test ran it successfully and a reviewer approves.
 - **Schema upgrades:** a new osTicket patch release may carry database patches. The first new instance applies them (`manage.php upgrade`, under an EFS lock) before it turns healthy.
-- **Terraform never moves the AMI:** `image_id` and the ASG's launch template version are ignored after creation. New images, and launch template changes made in `app` (user data, instance profile, ...), only reach instances through a rollout. The next weekly rollout picks them up, or you can trigger one by hand:
+- **Terraform never moves the ASG:** its launch template version is ignored after creation, so an `app` apply only creates a new template version. Run the `ami-deploy` workflow to roll it out.
 
-  ```bash
-  aws lambda invoke --function-name net-lodge104-support-global-ami-rollout \
-    --cli-binary-format raw-in-base64-out --payload '{"rollout":"dev"}' /dev/stdout
-  # optional: "image_id": "ami-..." to roll a stage to a specific (e.g. previous) AMI
-  ```
+### Authentication
+
+No AWS keys are stored in GitHub. Each job gets a signed OIDC token that AWS exchanges for temporary credentials. The role (`_modules/github-oidc`) accepts it only from this repository, on `main`, in the matching GitHub environment, running `ami-deploy-env.yml`.
+
+### Deploy setup (once)
+
+1. If `global/ami-rollout` (the former rollout Lambda) is still deployed, destroy it **first**, from a checkout that still has it: `cd global/ami-rollout && terragrunt destroy`.
+2. `terragrunt apply` in `global/github-oidc`, then in `test/us-east-1/app` and `prod/us-east-1/app` (creates the pins and tags the launch templates). A new pin takes the newest AMI, so for an environment that is **already running**, first record the image it runs: `aws ssm put-parameter --name /net-lodge104-support/<env>/ami-id --type String --value <running-ami>`, then `terragrunt import aws_ssm_parameter.ami_pin /net-lodge104-support/<env>/ami-id`.
+Merge the workflow to `main` before using it: the roles trust only `main`, and schedules only run there.
+
+3. `scripts/github-setup.sh <prod-reviewer>` creates the `test`/`prod` environments and protects `main`.
+4. Add each role ARN from the `role_arns` output of `global/github-oidc` as the `AWS_ROLE_ARN` secret of its environment: `gh secret set AWS_ROLE_ARN --env test`.
 
 Version streams and the plugin commit are set in
 [`_common/shared/osticket.hcl`](_common/shared/osticket.hcl); moving to a new
@@ -111,7 +119,7 @@ _common/              ALL stack logic: one <stack>.hcl fragment per stack
   README.md           Detailed guide: "to change X, edit Y", env knobs, gotchas
 _modules/             Local Terraform modules
   image-pipeline/     Image Builder pipeline; files/ = everything baked into the AMI
-  ami-rollout/        Gated rollout Lambda (src/rollout.py)
+  github-oidc/        GitHub OIDC provider + AMI deploy roles
   osticket-asg/       Launch template, ASG, instance role, app secret
   monitoring/         Alarms + SNS
   osticket-attachments/, cloudfront-waf/, response-headers-policy/, ses-smtp-user/
@@ -120,7 +128,7 @@ dev/ test/ prod/
   us-east-1/
     region.hcl
     <stack>/terragrunt.hcl   10-line shim: include root + include _common/<stack>.hcl
-global/<stack>/terragrunt.hcl  Account-wide stacks (zones, delegation, cutover, AMI pipeline/rollout)
+global/<stack>/terragrunt.hcl  Account-wide stacks (zones, delegation, cutover, AMI pipeline, GitHub OIDC)
 docs/                 Runbooks (Lightsail migration)
 scripts/              Scaffolding, linting and no-op verification helpers
 ```
@@ -164,7 +172,7 @@ Code) has everything installed. To work locally you need:
 cd global/ami-pipeline && terragrunt apply      # 1. AMI pipeline
 aws imagebuilder start-image-pipeline-execution \
   --image-pipeline-arn "$(terragrunt output -raw pipeline_arn)"   # 2. first AMI (~30 min)
-cd ../ami-rollout && terragrunt apply           # 3. rollout (needs no ASG yet)
+cd ../github-oidc && terragrunt apply           # 3. deploy roles, then "Deploy setup" above
 cd ../route53-prod && terragrunt apply         # 4. prod zone support.lodge104.net
 cd ../route53-test && terragrunt apply         # 5. test zone
 cd ../route53-env-delegation && terragrunt apply   # 6. NS + DS in the prod zone
@@ -214,9 +222,9 @@ sudo journalctl -u osticket-bootstrap      # boot log (also in CloudWatch)
 | Bump a module version | `terraform { source }` in `_common/<stack>.hcl` |
 | Change what is baked into the AMI | Edit `_modules/image-pipeline/files/*` or `_common/shared/osticket.hcl`, apply `global/ami-pipeline`, then start a pipeline run (or wait for Monday) |
 | Build an AMI now | `aws imagebuilder start-image-pipeline-execution --image-pipeline-arn <arn>` |
-| Roll back an env to the previous AMI | `aws autoscaling rollback-instance-refresh` during a refresh; afterwards invoke the rollout Lambda with `{"rollout":"<env>","image_id":"ami-<previous>"}` (the AMI lifecycle keeps 6 images) |
-| Roll out a launch template change from `app` | Apply `app`, then invoke the rollout Lambda with `{"rollout":"<env>"}` |
-| Promote to prod by hand | Invoke the rollout Lambda with `{"rollout":"prod","image_id":"<AMI test runs>"}` |
+| Roll back to a previous AMI | Run the `ami-deploy` workflow with `ami_id` set; it goes through test, then prod (the AMI lifecycle keeps 6 images). During a refresh: `aws autoscaling rollback-instance-refresh` |
+| Roll out a launch template change from `app` | Apply `app`, then run the `ami-deploy` workflow |
+| Deploy by hand (workflow unavailable) | `scripts/ami-deploy.sh <env> <ami-id>` with administrator credentials |
 | Get the test admin password (dev: see [dev/floci](dev/floci/README.md)) | `aws secretsmanager get-secret-value --secret-id net-lodge104-support-<env>-osticket` |
 | Add a new stack | `scripts/new-stack.sh <stack> <module-source> [dev test prod \| global]` |
 | Prove a refactor is a no-op | `scripts/render-snapshot.sh /tmp/before` → change → `scripts/render-snapshot.sh /tmp/after` → `diff -r` |

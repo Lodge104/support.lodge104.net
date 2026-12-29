@@ -52,8 +52,8 @@ locals {
         content: ${base64encode(jsonencode(local.instance_config))}
   EOT
 
-  # Tags the AMI rollout (_modules/ami-rollout) uses to find this ASG and
-  # the alarms that gate/roll back an instance refresh.
+  # Tags the AMI deploy (scripts/ami-deploy.sh, _modules/github-oidc) relies
+  # on: what its role may touch and the alarms that gate/roll back an instance refresh.
   rollout_tags = {
     "osticket:project"        = var.project
     "osticket:rollout-stage"  = var.env
@@ -223,27 +223,39 @@ resource "aws_cloudwatch_log_group" "app" {
 # -----------------------------------------------------------------------------
 # Launch template + ASG
 #
-# The AMI only changes through the gated rollout (_modules/ami-rollout),
-# which creates a launch template version with the new image and starts an
-# instance refresh. Terraform takes the initial AMI from the SSM parameter
-# and then ignores image_id and the ASG's template version, so an apply never
-# jumps an env past the rollout's dev -> test -> prod gate. Other template
-# changes create a new $Latest version (carrying the current image) that the
-# next rollout builds on.
+# The AMI each environment should run is the pin parameter below. The deploy
+# workflow (.github/workflows/ami-deploy.yml) sets it, applies the launch
+# template so state records the image, then starts the instance refresh.
+# Terraform creates launch template versions but never moves the ASG to one:
+# the provider updates the ASG before it starts a refresh, which would leave
+# auto-rollback with nothing older to return to.
 # -----------------------------------------------------------------------------
 data "aws_ssm_parameter" "ami" {
   name = var.ami_ssm_parameter
 }
 
+# Seeded with the newest image when the environment is created.
+resource "aws_ssm_parameter" "ami_pin" {
+  name        = "/${var.project}/${var.env}/ami-id"
+  description = "AMI the ${var.env} osTicket ASG should run"
+  type        = "String"
+  value       = nonsensitive(data.aws_ssm_parameter.ami.insecure_value)
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
+
 resource "aws_launch_template" "app" {
   name                   = "${var.name}-osticket"
   update_default_version = true
-  image_id               = nonsensitive(data.aws_ssm_parameter.ami.insecure_value)
+  image_id               = nonsensitive(aws_ssm_parameter.ami_pin.value)
   user_data              = base64encode(local.user_data)
 
   tags = {
-    Name               = "${var.name}-osticket"
-    "osticket:project" = var.project
+    Name                     = "${var.name}-osticket"
+    "osticket:project"       = var.project
+    "osticket:rollout-stage" = var.env
   }
 
   iam_instance_profile {
@@ -285,10 +297,6 @@ resource "aws_launch_template" "app" {
   tag_specifications {
     resource_type = "volume"
     tags          = { Name = "${var.name}-osticket" }
-  }
-
-  lifecycle {
-    ignore_changes = [image_id]
   }
 }
 
@@ -369,11 +377,9 @@ resource "aws_autoscaling_group" "app" {
     }
   }
 
-  # The rollout Lambda owns the launch template version the group uses
-  # (it sets it through gated instance refreshes). Tracking latest_version
-  # here would let any apply during a refresh cancel it and start one
-  # without the gate. Template changes made by Terraform ride along with the next
-  # rollout (which builds on $Latest) or a manual one (see README).
+  # The deploy workflow owns the launch template version the group uses (it
+  # sets it through gated instance refreshes). Tracking latest_version here
+  # would let any apply start a refresh without the gate.
   lifecycle {
     ignore_changes = [
       mixed_instances_policy[0].launch_template[0].launch_template_specification[0].version,

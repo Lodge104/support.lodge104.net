@@ -30,13 +30,7 @@ and keeps Lightsail as a rollback target until the new stack has proven itself.
 - **Schema upgrade:** the Lightsail schema is from 1.17.x, so the first prod instance runs `php manage.php upgrade` (`auto_upgrade = true`) under an EFS lock.
 - **Plugin paths must match.** osTicket records each plugin's `install_path` (`plugins/storage-s3`, `plugins/auth-oauth2`, `plugins/audit.phar`). Check the Lightsail values (step 2) against `plugin_dirs`/`plugin_phars` in `_common/shared/osticket.hcl` before building the AMI prod will use.
 - **Helpdesk URL** stays `https://support.lodge104.net/`. Prod has no other hostname, so test it through a hosts entry (step 5) before publishing DNS.
-- **No automatic rollout during the migration.** Disable the promotion rule while you work, so a test refresh can't start a prod refresh mid-migration:
-
-  ```bash
-  aws events disable-rule --name net-lodge104-support-global-refresh-succeeded
-  # ... re-enable after step 6:
-  aws events enable-rule --name net-lodge104-support-global-refresh-succeeded
-  ```
+- **No prod deploy during the migration.** Don't approve the `prod` job of the `ami-deploy` workflow until step 6 is done.
 
 ## 0. Prerequisites (days before)
 
@@ -207,7 +201,7 @@ dig +short "$(terragrunt output -raw cloudfront_distribution_domain_name)"
 2. Apply `prod/us-east-1/route53`. It publishes the A/AAAA alias records for
    `support.` and `www.support.` in the prod zone.
 3. Set **Helpdesk Status = Online** in the prod admin. Check https://support.lodge104.net/ and https://www.support.lodge104.net/ (301 to apex).
-4. Re-enable the rollout promotion rule (see "Key facts").
+4. Resume approving `prod` deploys (see "Key facts").
 
 ## 7. Rollback (until step 9)
 
