@@ -63,6 +63,7 @@ No modules.
 | <a name="input_efs_id"></a> [efs\_id](#input\_efs\_id) | n/a | `string` | n/a | yes |
 | <a name="input_latency_p95_seconds"></a> [latency\_p95\_seconds](#input\_latency\_p95\_seconds) | n/a | `number` | `3` | no |
 | <a name="input_name"></a> [name](#input\_name) | Resource name prefix, e.g. net-lodge104-support-dev. | `string` | n/a | yes |
+| <a name="input_schedule"></a> [schedule](#input\_schedule) | Value of the Schedule tag (null = always running). | `string` | `null` | no |
 | <a name="input_target_5xx_threshold"></a> [target\_5xx\_threshold](#input\_target\_5xx\_threshold) | Target 5xx responses per minute that count as breaching. | `number` | `5` | no |
 | <a name="input_target_group_arn_suffix"></a> [target\_group\_arn\_suffix](#input\_target\_group\_arn\_suffix) | n/a | `string` | n/a | yes |
 

@@ -3,7 +3,8 @@
 # AMI from global/ami-pipeline), instance role, app secret, log groups and
 # the SG rules that open EFS (NFS) and Aurora (MySQL) to the instances.
 #
-# Env-level knob: `app` in <env>/env.hcl (instance_types, min/max/desired).
+# Env-level knobs: `app` in <env>/env.hcl (instance_types, min/max/desired) and
+# `schedule` (Schedule tag on the ASG; null = always running).
 #
 # allow_install: dev/test run the osTicket installer on an empty database.
 # Prod never does -- its database is imported from Lightsail and the prod
@@ -83,6 +84,8 @@ inputs = {
   name    = local.ctx.name
   project = local.ctx.project
   env     = local.ctx.env
+
+  schedule = try(local.ctx.env_vars.schedule, null)
 
   vpc_id                = dependency.vpc.outputs.vpc_id
   subnet_ids            = dependency.vpc.outputs.public_subnets

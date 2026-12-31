@@ -8,6 +8,7 @@
 # Env-level knobs in <env>/env.hcl:
 #   alarm_topic_name  existing topic the alarms notify (null = this stack's)
 #   alarm_email       subscription to this stack's topic (null = none)
+#   schedule          Schedule tag on the alarms (null = always on)
 # -----------------------------------------------------------------------------
 
 locals {
@@ -54,4 +55,5 @@ inputs = {
   efs_id                  = dependency.efs.outputs.id
   alarm_email             = try(local.ctx.env_vars.alarm_email, null)
   alarm_topic_name        = try(local.ctx.env_vars.alarm_topic_name, null)
+  schedule                = try(local.ctx.env_vars.schedule, null)
 }

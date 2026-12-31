@@ -13,6 +13,12 @@ variable "env" {
   type        = string
 }
 
+variable "schedule" {
+  description = "Value of the Schedule tag (null = always running)."
+  type        = string
+  default     = null
+}
+
 # --- network -------------------------------------------------------------------
 variable "vpc_id" {
   type = string

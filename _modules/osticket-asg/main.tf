@@ -373,7 +373,11 @@ resource "aws_autoscaling_group" "app" {
   ]
 
   dynamic "tag" {
-    for_each = merge({ Name = "${var.name}-osticket" }, local.rollout_tags)
+    for_each = merge(
+      { Name = "${var.name}-osticket" },
+      local.rollout_tags,
+      var.schedule == null ? {} : { Schedule = var.schedule },
+    )
     content {
       key                 = tag.key
       value               = tag.value

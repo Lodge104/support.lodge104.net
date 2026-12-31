@@ -25,4 +25,9 @@ locals {
 
   # Alarms notify the shared account topic (Slack, email, SMS).
   alarm_topic_name = "lodge104-lambda"
+
+  # Test runs only Saturday and Sunday (America/New_York), via the shared
+  # lodge104-env-scheduler, which acts on the Schedule tag. Weekends also
+  # covers the Sunday 00:17 AMI deploy.
+  schedule = "weekends"
 }

@@ -46,3 +46,9 @@ variable "db_connections_threshold" {
   type    = number
   default = 200
 }
+
+variable "schedule" {
+  description = "Value of the Schedule tag (null = always running)."
+  type        = string
+  default     = null
+}

@@ -98,6 +98,7 @@ No modules.
 | <a name="input_project"></a> [project](#input\_project) | Project name; tags the ASG for the AMI deploy. | `string` | n/a | yes |
 | <a name="input_rollout_alarm_names"></a> [rollout\_alarm\_names](#input\_rollout\_alarm\_names) | CloudWatch alarms that fail and roll back an instance refresh. | `list(string)` | `[]` | no |
 | <a name="input_root_volume_size"></a> [root\_volume\_size](#input\_root\_volume\_size) | n/a | `number` | `16` | no |
+| <a name="input_schedule"></a> [schedule](#input\_schedule) | Value of the Schedule tag (null = always running). | `string` | `null` | no |
 | <a name="input_secret_recovery_window_in_days"></a> [secret\_recovery\_window\_in\_days](#input\_secret\_recovery\_window\_in\_days) | n/a | `number` | `7` | no |
 | <a name="input_subnet_ids"></a> [subnet\_ids](#input\_subnet\_ids) | Subnets for the instances (public subnets: there is no NAT gateway). | `list(string)` | n/a | yes |
 | <a name="input_system_email"></a> [system\_email](#input\_system\_email) | Default system email (first install only). | `string` | n/a | yes |

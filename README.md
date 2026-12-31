@@ -57,7 +57,7 @@ flowchart LR
 | Env | Hostname | Notes |
 |---|---|---|
 | `prod` | `support.lodge104.net` (+ `www.`) | 2–4 × t4g.medium, Aurora writer + reader (0.5–8 ACU), deletion protection, 30-day backups, EFS backups. **Migrating from Lightsail:** see [docs/migration-lightsail.md](docs/migration-lightsail.md) |
-| `test` | `test.support.lodge104.net` | 2–4 × t4g.small (exercises the same rollout as prod), Aurora 0–4 ACU, auto-pause |
+| `test` | `test.support.lodge104.net` | 2–4 × t4g.small (exercises the same rollout as prod), Aurora 0–4 ACU, auto-pause. **Runs on weekends only** (see below) |
 | `dev` | <http://localhost:8080> | **Local only**, on the Floci emulator: [dev/floci/README.md](dev/floci/README.md) |
 
 All envs run in `us-east-1` (VPCs 10.30/10.31/10.32.0.0/16). DNS: prod owns
@@ -69,6 +69,19 @@ for dev and test is delegated from that prod zone
 Dev and test run the osTicket installer automatically on their empty
 database (the admin password is in the `<name>-osticket` secret). Prod never
 installs; it runs on the migrated Lightsail database.
+
+### Test runs on weekends only
+
+`schedule = "weekends"` in `test/env.hcl` tags the test ASG and alarms with
+`Schedule`. The shared
+[environment scheduler](https://docs.lodge104.net/infrastructure/lodge104-net/environment-scheduler)
+runs test from Saturday 00:00 to Monday 00:00 Eastern; otherwise the ASG is at
+0 and alarm actions are off.
+
+- **Before a weekday `ami-deploy` run**, start test with a `ScheduleOverride`
+  tag (see the wiki page). With test at 0, prod can receive an untested image.
+- A weekday `app` apply in test starts the ASG until the next scheduler run
+  (up to 30 minutes).
 
 ## AMI pipeline and deploy
 

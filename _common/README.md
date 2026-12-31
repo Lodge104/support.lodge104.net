@@ -90,6 +90,7 @@ Optional (default in brackets):
 | `alarm_topic_name` | monitoring – existing SNS topic the alarms notify | the stack's own topic (test, prod: `lodge104-lambda`) |
 | `alarm_email` | monitoring – email subscription to the stack's own topic | `null` |
 | `cloudfront_origin_read_timeout` | cloudfront | `60` |
+| `schedule` | app, monitoring – `Schedule` tag read by the shared [environment scheduler](https://docs.lodge104.net/infrastructure/lodge104-net/environment-scheduler) | none, always running (test: `weekends`) |
 
 Values derived from `is_prod` without a knob: `allow_install` (app – dev/test
 install on an empty DB, prod never), log retention (90 / 14 days), secret

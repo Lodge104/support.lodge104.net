@@ -19,6 +19,9 @@ locals {
     LoadBalancer = var.alb_arn_suffix
     TargetGroup  = var.target_group_arn_suffix
   }
+
+  # The environment scheduler disables alarm actions outside the schedule.
+  alarm_tags = var.schedule == null ? {} : { Schedule = var.schedule }
 }
 
 # -----------------------------------------------------------------------------
@@ -88,6 +91,7 @@ resource "aws_cloudwatch_metric_alarm" "target_5xx" {
   treat_missing_data  = "notBreaching"
   alarm_actions       = local.alarm_actions
   ok_actions          = local.alarm_actions
+  tags                = local.alarm_tags
 }
 
 resource "aws_cloudwatch_metric_alarm" "unhealthy_hosts" {
@@ -105,6 +109,7 @@ resource "aws_cloudwatch_metric_alarm" "unhealthy_hosts" {
   treat_missing_data  = "notBreaching"
   alarm_actions       = local.alarm_actions
   ok_actions          = local.alarm_actions
+  tags                = local.alarm_tags
 }
 
 # -----------------------------------------------------------------------------
@@ -124,6 +129,7 @@ resource "aws_cloudwatch_metric_alarm" "no_healthy_hosts" {
   treat_missing_data  = "breaching"
   alarm_actions       = local.alarm_actions
   ok_actions          = local.alarm_actions
+  tags                = local.alarm_tags
 }
 
 resource "aws_cloudwatch_metric_alarm" "latency" {
@@ -140,6 +146,7 @@ resource "aws_cloudwatch_metric_alarm" "latency" {
   treat_missing_data  = "notBreaching"
   alarm_actions       = local.alarm_actions
   ok_actions          = local.alarm_actions
+  tags                = local.alarm_tags
 }
 
 resource "aws_cloudwatch_metric_alarm" "db_acu" {
@@ -156,6 +163,7 @@ resource "aws_cloudwatch_metric_alarm" "db_acu" {
   treat_missing_data  = "notBreaching"
   alarm_actions       = local.alarm_actions
   ok_actions          = local.alarm_actions
+  tags                = local.alarm_tags
 }
 
 resource "aws_cloudwatch_metric_alarm" "db_connections" {
@@ -172,6 +180,7 @@ resource "aws_cloudwatch_metric_alarm" "db_connections" {
   treat_missing_data  = "notBreaching"
   alarm_actions       = local.alarm_actions
   ok_actions          = local.alarm_actions
+  tags                = local.alarm_tags
 }
 
 resource "aws_cloudwatch_metric_alarm" "efs_client_connections" {
@@ -188,4 +197,5 @@ resource "aws_cloudwatch_metric_alarm" "efs_client_connections" {
   treat_missing_data  = "breaching"
   alarm_actions       = local.alarm_actions
   ok_actions          = local.alarm_actions
+  tags                = local.alarm_tags
 }
